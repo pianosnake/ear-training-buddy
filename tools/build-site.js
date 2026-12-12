@@ -1,10 +1,10 @@
-// Builds the site GitHub Pages publishes (.github/workflows/pages.yml) in <out> (default _site/): the page's ES
-// modules (js/index.js and what it imports) bundled by esbuild into one minified js/bundle.js, and the files the page
-// needs (index.html, css/styles.css, sounds/piano.mp3, images/, manifest.json, sw.js) copied. The recordings in
+// Builds the site GitHub Pages publishes (.github/workflows/pages.yml) in <out> (default _site/): each page's ES
+// modules (js/index.js for index.html, js/stats.js for stats.html, and what they import) bundled by esbuild into one
+// minified file (js/bundle.js, js/stats-bundle.js), and the files the pages need (index.html, css/styles.css, sounds/piano.mp3, images/, manifest.json, sw.js) copied. The recordings in
 // sounds/ that the sprite is made from aren't published. Nothing else is published (not js/*.js, tests/ or tools/).
 //   npm run build            (node tools/build-site.js [out])
 //   npm run preview          the build, served at http://localhost:8001
-// Versions (?v=): js/bundle.js, css/styles.css and sounds/piano.mp3 get their content's hash, so a changed file is fetched again and nobody
+// Versions (?v=): the bundles, css/styles.css and sounds/piano.mp3 get their content's hash, so a changed file is fetched again and nobody
 // bumps them by hand. The page shows the version, written into the bundle as __APP_VERSION__: package.json's
 // major.minor and the number of commits as the patch (1.2.52), so each push gets a higher one. Without the whole git
 // history (a shallow clone, no git): package.json's as it is.
@@ -16,10 +16,14 @@ import * as esbuild from 'esbuild';
 
 const root = path.resolve(import.meta.dirname, '..');
 const out = path.resolve(root, process.argv[2] || '_site');
-const ENTRY = 'js/index.js';
-const BUNDLE = 'js/bundle.js';
+// Each page, its module (which imports the rest) and the one minified file the site gets instead.
+const PAGES = [
+  { html: 'index.html', entry: 'js/index.js', bundle: 'js/bundle.js' },
+  { html: 'stats.html', entry: 'js/stats.js', bundle: 'js/stats-bundle.js' },
+];
 const CSS = 'css/styles.css';
-const COPY = [CSS, 'sounds/piano.mp3', 'images', 'manifest.json', 'sw.js'];   // index.html is written below
+const SPRITE = 'sounds/piano.mp3';
+const COPY = [CSS, SPRITE, 'images', 'manifest.json', 'sw.js'];   // the pages are written below
 
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(path.join(out, 'js'), { recursive: true });
@@ -39,30 +43,36 @@ function appVersion() {
 }
 const version = appVersion();
 
-const result = await esbuild.build({
-  entryPoints: [path.join(root, ENTRY)],
-  bundle: true, format: 'iife', target: ['safari15'], minify: true, legalComments: 'none',
-  define: { __APP_VERSION__: JSON.stringify(version) },
-  write: false, metafile: true, logLevel: 'warning',
-});
-const min = result.outputFiles[0].text;
-fs.writeFileSync(path.join(out, BUNDLE), min);
-
 const sha = (data) => crypto.createHash('sha1').update(data).digest('hex').slice(0, 10);
-const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-const tag = `<script type="module" src="${ENTRY}"></script>`;
-if (html.split(tag).length !== 2) throw new Error(`index.html: expected one ${tag}`);
-const css = `<link rel="stylesheet" href="${CSS}">`;
-if (html.split(css).length !== 2) throw new Error(`index.html: expected one ${css}`);
-const sprite = '<link id="pianoSprite" rel="prefetch" href="sounds/piano.mp3">';
-if (html.split(sprite).length !== 2) throw new Error(`index.html: expected one ${sprite}`);
-const page = html
-  .replace(tag, `<script src="${BUNDLE}?v=${sha(min)}"></script>`)
-  .replace(sprite, sprite.replace('piano.mp3', `piano.mp3?v=${sha(fs.readFileSync(path.join(root, 'sounds/piano.mp3')))}`))
-  .replace(css, `<link rel="stylesheet" href="${CSS}?v=${sha(fs.readFileSync(path.join(root, CSS)))}">`);
-fs.writeFileSync(path.join(out, 'index.html'), page);
-
-const sources = Object.keys(result.metafile.inputs);
+const versioned = (file) => `${file}?v=${sha(fs.readFileSync(path.join(root, file)))}`;
 const kb = (n) => (n / 1024).toFixed(1) + ' KB';
-const size = sources.reduce((n, f) => n + fs.statSync(path.resolve(process.cwd(), f)).size, 0);
-console.log(`${sources.length} modules, ${kb(size)} -> ${BUNDLE}, ${kb(min.length)}; version ${version}`);
+
+for (const { html: name, entry, bundle } of PAGES) {
+  const result = await esbuild.build({
+    entryPoints: [path.join(root, entry)],
+    bundle: true, format: 'iife', target: ['safari15'], minify: true, legalComments: 'none',
+    define: { __APP_VERSION__: JSON.stringify(version) },
+    write: false, metafile: true, logLevel: 'warning',
+  });
+  const min = result.outputFiles[0].text;
+  fs.writeFileSync(path.join(out, bundle), min);
+
+  // The page: its module tag becomes the bundle's, and the files it names get their ?v= (the sprite only on the app).
+  const html = fs.readFileSync(path.join(root, name), 'utf8');
+  const tag = `<script type="module" src="${entry}"></script>`;
+  if (html.split(tag).length !== 2) throw new Error(`${name}: expected one ${tag}`);
+  const css = `<link rel="stylesheet" href="${CSS}">`;
+  if (html.split(css).length !== 2) throw new Error(`${name}: expected one ${css}`);
+  const sprite = `<link id="pianoSprite" rel="prefetch" href="${SPRITE}">`;
+  if (name === 'index.html' && html.split(sprite).length !== 2) throw new Error(`${name}: expected one ${sprite}`);
+  const page = html
+    .replace(tag, `<script src="${bundle}?v=${sha(min)}"></script>`)
+    .replace(sprite, sprite.replace(SPRITE, versioned(SPRITE)))
+    .replace(css, `<link rel="stylesheet" href="${versioned(CSS)}">`);
+  fs.writeFileSync(path.join(out, name), page);
+
+  const sources = Object.keys(result.metafile.inputs);
+  const size = sources.reduce((n, f) => n + fs.statSync(path.resolve(process.cwd(), f)).size, 0);
+  console.log(`${name}: ${sources.length} modules, ${kb(size)} -> ${bundle}, ${kb(min.length)}`);
+}
+console.log(`version ${version}`);

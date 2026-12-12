@@ -9,6 +9,11 @@ export class DiatonicInterval extends Playable {
     this.type = type;
     this.notes = notes;
   }
+  // What the question asks, for the stats: the interval.
+  get key() {
+    return this.type;
+  }
+
   get name() {
     return `${this.type} (${this.notes[0].name} - ${this.notes[1].name})`;
   }

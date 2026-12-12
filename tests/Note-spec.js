@@ -7,10 +7,12 @@ import path from 'path';
 import { Note, randomNote, randomDiatonicNote, sampleFile } from '../js/Note.js';
 import { SPRITE, SPRITE_ROOTS, spriteSlot, setMidiOutput } from '../js/Playable.js';
 import AnswerChecker from '../js/AnswerChecker.js';
+import Streak from '../js/Streak.js';
+import AnswerLog, { compact } from '../js/AnswerLog.js';
+import { singleNotes, practice, afterChromatic } from '../js/NoteReport.js';
 import { Chord, randomChord, randomPivotChord, randomDiatonicChord, referenceCadence } from '../js/Chord.js';
 import { randomDiatonicInterval } from '../js/DiatonicInterval.js';
 import { chordTypes, drawDifferent, chromaticDegree } from '../js/definitions.js';
-import Streak from '../js/Streak.js';
 
 const ROOT = path.join(import.meta.dirname, '..');
 const REPS = 50;
@@ -312,11 +314,96 @@ test('streak: counts right answers in a row, each question once; the best is kep
   assert.deepEqual([s.count, s.best], [0, 5]);
 
   assert.equal(new Streak({ get: () => null, set: () => {} }).best, 0, 'nothing kept yet');
+  s.clear();
+  assert.deepEqual([s.count, s.best, kept], [0, 0, '0'], 'cleared');
+});
+
+test('stats keys: what was asked, not the root', () => {
+  assert.equal(new Note(61).key, 'C♯');
+  assert.equal(new Note(64, 'Mi').key, 'Mi');
+  assert.equal(new Chord(65, 'Major', [0, 4, 7]).key, 'Major');
+  const chord = randomDiatonicChord(60, 3);
+  assert.equal(chord.key, chord.type);
+  assert.ok(!/^[A-G]/.test(chord.key), `${chord.key}: no root`);
+  const iv = randomDiatonicInterval(60);
+  assert.equal(iv.key, iv.type);
 });
 
 test('chromatic degree from the reference note, in any octave', () => {
   assert.deepEqual([0, 1, 3, 6, 7, 11, 12, -5, -9, 18].map(chromaticDegree), ['1', '♭2', '♭3', '♯4', '5', '7', '1', '5', '♭3', '♯4']);
   assert.equal(chromaticDegree(60 - 69), '♭3', 'C against an A reference');
+});
+
+test('answer log: entries kept across visits, the last `max`; per mode; cleared; a broken save starts over', () => {
+  let kept = null;
+  const store = { get: () => kept, set: (json) => { kept = json; } };
+  const log = new AnswerLog(store);
+  const add = (notes, diatonic, right) => log.add({ notes, diatonic, right, t: 1 });
+  add(1, false, true); add(1, false, false); add(3, true, true); add(1, false, true);
+  assert.deepEqual(new AnswerLog(store).byMode(), [
+    { notes: 1, diatonic: false, answers: 3, right: 2, ms: null, hints: 0, refs: 0 },
+    { notes: 3, diatonic: true, answers: 1, right: 1, ms: null, hints: 0, refs: 0 }]);
+  const timed = new AnswerLog({ get: () => null, set: () => {} });
+  timed.add({ notes: 2, right: true, ms: 1000, hints: 1, refs: 2 });
+  timed.add({ notes: 2, ms: 3000 });
+  timed.add({ notes: 2, right: true });   // no time: not in the average time
+  timed.add({ notes: 1, right: true, ms: 500 });
+  assert.deepEqual(timed.byMode(), [
+    { notes: 1, diatonic: false, answers: 1, right: 1, ms: 500, hints: 0, refs: 0 },
+    { notes: 2, diatonic: false, answers: 3, right: 2, ms: 2000, hints: 1 / 3, refs: 2 / 3 }]);
+
+  const small = new AnswerLog(store, 10);
+  for (let i = 0; i < 20; i++) small.add({ notes: 2, diatonic: false, right: true, t: i });
+  assert.equal(new AnswerLog(store).entries.length, 10);
+  assert.equal(new AnswerLog(store).entries[0].t, 10, 'the oldest dropped');
+
+  log.clear();
+  assert.deepEqual(new AnswerLog(store).entries, []);
+  assert.deepEqual(new AnswerLog({ get: () => '{"not":"a list"}', set: () => {} }).entries, []);
+  assert.deepEqual(new AnswerLog({ get: () => '{broken', set: () => {} }).entries, []);
+});
+
+test('note report: by degree from the reference, what to practise and after which notes', () => {
+  // Reference A (69). A run: 1, ♭7, ♭2, 6 (wrong, heard as ♭7), then the reference, then 6 again (wrong), then 6
+  // with the reference during it (right but helped); a chord breaks the run; then a new session.
+  let t = 0;
+  const note = (value, extra = {}) => ({ notes: 1, ref: 69, values: [value], session: 1, t: t++, right: true, helped: false,
+    reset: false, heard: null, ms: 1000, ...extra });
+  const entries = [note(57), note(67), note(70), note(66, { right: false, heard: '♭7', ms: 3000 }),
+    note(66, { right: false, reset: true }), note(66, { helped: true }),
+    { notes: 3, values: [60, 64, 67], ref: 69, session: 1, right: true },
+    note(67), note(66, { session: 2 })];
+  // start as the app logs it: no single note just before in this session (the reference between doesn't start a run).
+  entries.forEach((e, i) => {
+    const p = entries[i - 1];
+    if (e.notes === 1 && !(p && p.notes === 1 && p.session === e.session)) e.start = true;
+  });
+  const notes = singleNotes(entries);
+  assert.deepEqual(notes.map((n) => n.degree), ['1', '♭7', '♭2', '6', '6', '6', '♭7', '6']);
+  assert.deepEqual(notes.map((n) => n.prevDegree), [null, '1', '♭7', '♭2', null, '6', null, null]);
+  assert.deepEqual(notes.map((n) => n.chromaticRun), [0, 0, 1, 2, 0, 0, 0, 0]);
+
+  const six = practice(entries).find((d) => d.degree === '6');
+  assert.equal(six.total, 4);
+  assert.equal(six.work, 3, 'two wrong, one helped');
+  assert.deepEqual(six.heardAs, [['♭7', 1]]);
+  assert.equal(six.after, null, 'no note before it twice');
+  assert.deepEqual(practice(entries).map((d) => d.degree), ['1', '♭2', '6', '♭7'], 'in scale order, the ones answered');
+
+  const table = afterChromatic(entries);
+  assert.deepEqual(table.diatonic, [{ clean: 0, total: 1 }, { clean: 0, total: 0 }, { clean: 0, total: 1 }]);
+  assert.deepEqual(table.chromatic, [{ clean: 1, total: 1 }, { clean: 1, total: 1 }, { clean: 0, total: 0 }]);
+});
+
+test('answer log: null, false and 0 fields left out, also from entries saved before; prev becomes start', () => {
+  const full = { notes: 1, values: [64], right: false, helped: false, heard: '♭3', repeats: 0, ms: 1200, name: '' };
+  assert.deepEqual(compact(full), { notes: 1, values: [64], heard: '♭3', ms: 1200, name: '' });
+  assert.deepEqual(compact({ notes: 1, prev: null, prevValues: null }), { notes: 1, start: true });
+  assert.deepEqual(compact({ notes: 1, prev: '5', prevValues: [64] }), { notes: 1 });
+  let kept = JSON.stringify([full]);
+  const log = new AnswerLog({ get: () => kept, set: (json) => { kept = json; } });
+  log.add({ notes: 2, right: true, reset: false });
+  assert.deepEqual(JSON.parse(kept), [compact(full), { notes: 2, right: true }]);
 });
 
 test('chord names: dim and half-dim, with ° and ø in the Roman numeral', () => {

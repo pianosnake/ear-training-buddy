@@ -15,7 +15,7 @@
 
 const CACHE = 'ear-training-2';   // the cache's name: keep it (a new name empties the phone's copy)
 const SCOPE = self.registration.scope;
-// Kept at install, besides what index.html names (which includes the piano sprite, with its ?v=).
+// Kept at install, besides what index.html and stats.html name (which includes the piano sprite, with its ?v=).
 const EXTRA = ['manifest.json', 'images/icon-192.png', 'images/icon-512.png'];
 
 const versioned = (url) => /[?&]v=/.test(new URL(url).search);
@@ -81,6 +81,7 @@ self.addEventListener('install', (ev) => {
   ev.waitUntil((async () => {
     const cache = await caches.open(CACHE);
     await refresh(cache, SCOPE);
+    try { await refresh(cache, new URL('stats.html', SCOPE).href); } catch (e) { /* next time it's opened */ }
     await keepAll(cache, EXTRA);
     await self.skipWaiting();
   })());

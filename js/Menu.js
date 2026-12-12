@@ -12,9 +12,11 @@ const STORE = 'ear-training-midi';
 const APP_VERSION = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : null;
 
 export default class Menu {
-  constructor(els, onNote) {
+  // onNote(value, on): a note on the MIDI input. onToggle(open): the menu opened or closed.
+  constructor(els, onNote, onToggle = () => {}) {
     this.els = els;
     this.onNote = onNote;
+    this.onToggle = onToggle;
     this.access = null;
     this.input = null;
     try { this.saved = JSON.parse(localStorage.getItem(STORE)) || {}; } catch (e) { this.saved = {}; }
@@ -39,6 +41,7 @@ export default class Menu {
   }
 
   toggle(open = this.els.menu.hidden) {
+    if (open === this.els.menu.hidden) this.onToggle(open);
     this.els.menu.hidden = !open;
     this.els.menuBtn.setAttribute('aria-expanded', String(open));
     document.body.classList.toggle('menu-open', open);   // on a phone the menu fills the screen: the page doesn't scroll

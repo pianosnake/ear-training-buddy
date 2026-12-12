@@ -10,6 +10,13 @@ export default class Streak {
     this.scored = true;   // nothing to count until a question is played
   }
 
+  // Back to nothing: the streak and the best.
+  clear() {
+    this.count = 0;
+    this.best = 0;
+    this.store.set(0);
+  }
+
   newQuestion() {
     this.scored = false;
   }

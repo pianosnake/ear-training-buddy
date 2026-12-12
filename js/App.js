@@ -7,12 +7,12 @@ import KeyboardShortcut from './KeyboardShortcut.js';
 import AnswerChecker from './AnswerChecker.js';
 import Menu from './Menu.js';
 import Streak from './Streak.js';
+import AnswerLog, { ANSWERS, BEST, localStore } from './AnswerLog.js';
 
 const BOTTOM_NOTE = 57;   // C4 = 60
 const SPAN = 12;          // one octave: every note (and chord root) as likely as any other
 const OPTIONS = 'ear-training-options';   // localStorage: the options, kept across reloads
 const CHECKBOXES = ['diatonicChk', 'pivotChk', 'voicedChk', 'cadenceChk'];
-const BEST = 'ear-training-best';   // localStorage: the best streak
 const NEXT_AFTER_VERDICT = 600;   // ms from "Got it? Yes / No" to the next question
 const NEXT_AFTER_RIGHT = 1500;   // ms from a right MIDI answer to the next question: time to hear your own notes
 
@@ -28,12 +28,21 @@ export default class App {
     this.noteCount = [1, 2, 3, 4].find((n) => els[`note${n}Radio`].checked) || 1;
     this.changeReference();
     this.checker = new AnswerChecker();
-    this.streak = new Streak({
-      get: () => { try { return localStorage.getItem(BEST); } catch (e) { return null; } },
-      set: (best) => { try { localStorage.setItem(BEST, String(best)); } catch (e) { /* private mode: not kept */ } },
-    });
+    this.streak = new Streak(localStore(BEST));
     this.showStreak();
-    this.menu = new Menu(els, (value, on) => this.midiNote(value, on));
+    this.log = new AnswerLog(localStore(ANSWERS));
+    // Earlier versions' stats, replaced by the answer log.
+    try { ['ear-training-stats', 'ear-training-notes'].forEach((k) => localStorage.removeItem(k)); } catch (e) { /* none */ }
+    // What came before the question (AnswerLog): the last answer in this run, and whether the reference was played
+    // since. A new number of notes, diatonic or pivot, or reference note starts a new run.
+    this.last = null;
+    this.refSinceLast = false;
+    this.session = Date.now();
+    this.refHeard = false;   // the reference heard yet this session (in this key): the first time is to get your bearings
+    this.pausedAt = null;    // when the menu opened, while it's open (pauseTimer)
+    els.seeStatsBtn.addEventListener('click', () => { window.location.href = 'stats.html'; });
+    els.clearStatsBtn.addEventListener('click', () => this.clearStats());
+    this.menu = new Menu(els, (value, on) => this.midiNote(value, on), (open) => this.pauseTimer(open));
 
     els.playBtn.addEventListener('click', () => this.playQuestion());
     els.hintBtn.addEventListener('click', () => this.hint());
@@ -87,11 +96,22 @@ export default class App {
   // The reference note, or with "Reference plays cadence" ticked, I–IV–V–I in its key.
   playReference() {
     this.cancelNext();
+    // During a question (before its verdict): it was needed, unless it's the first time this session (in this key):
+    // that's getting your bearings. Between questions: it puts the ear back in the key.
+    if (this.question && !this.streak.scored) {
+      if (this.refHeard) this.helped = true;
+      if (!this.committedAt) this.refs++;
+    } else {
+      this.refSinceLast = true;
+    }
+    this.refHeard = true;
     this.referenceNote.stop();
     (this.els.cadenceChk.checked ? referenceCadence(this.referenceNote.value) : this.referenceNote).play();
   }
 
   changeReference() {
+    this.last = null;         // another key: what came before doesn't count,
+    this.refHeard = false;    // and the first reference in it is to get your bearings
     this.referenceNote = new Note(this.els.refNoteSelect.value);
     this.els.refNoteLabel.textContent = this.referenceNote.name;
     this.saveOptions();
@@ -131,18 +151,39 @@ export default class App {
   playQuestion() {
     this.cancelNext();
     if (!this.answered) {
+      if (!this.committedAt) this.repeats++;
       this.repeat();
       return;
     }
     // Moving on without saying whether you got it counts as a no: the streak is for answers you commit to.
-    if (!this.els.verdictDiv.hidden) this.verdict(false);
+    if (!this.els.verdictDiv.hidden) {
+      this.els.verdictDiv.hidden = true;
+      this.score(false, 'skip');
+    }
     this.answered = false;
     this.referenceNote.stop();
     // Never the same answer twice in a row.
     this.question = drawDifferent(() => this.newQuestion(), this.question && this.question.name);
     this.checker.setQuestion(this.question.notes.map((n) => n.value));
-    this.questionRef = this.referenceNote.value;   // the reference it was asked with: its scale degree
     this.streak.newQuestion();
+    this.questionRef = this.referenceNote.value;
+    this.before = { last: this.last, reset: this.refSinceLast };
+    this.refSinceLast = false;
+    this.helped = false;
+    this.heard = null;
+    // How long to answer: from the question to the first key on the MIDI keyboard, or to Answer (the Yes / No after
+    // it comes once the answer has been heard: not counted). And how often it was played again before that.
+    this.playedAt = Date.now();
+    this.askedAt = this.playedAt;   // stays put (playedAt moves on by the menu's time): the menu spans count from here
+    this.menuSpans = [];
+    if (this.pausedAt != null) {    // asked with the menu open: the clock starts when it closes
+      this.pausedAt = this.playedAt;
+      this.menuSpans.push([0, null]);
+    }
+    this.committedAt = null;
+    this.repeats = 0;
+    this.hints = 0;
+    this.refs = 0;
     this.question.play();
     this.showMsg('');
     this.els.playBtnLabel.textContent = 'Repeat Question';
@@ -163,13 +204,15 @@ export default class App {
       this.checker.noteOff(value);
       return;
     }
+    if (this.question && !this.streak.scored) this.commit();
     const result = this.checker.noteOn(value);
     if (result === 'wrong') {
       this.showMsg('✗ Not quite, try again', 'wrong');
-      this.score(false);   // the first try counts
+      if (!this.streak.scored) this.heard = chromaticDegree(value - this.questionRef);   // what it sounded like
+      this.score(false, 'midi');   // the first try counts
     }
     if (result === 'right') {
-      this.score(true);
+      this.score(true, 'midi');
       this.showAnswer('✓ ');
       this.nextTimer = setTimeout(() => this.playQuestion(), NEXT_AFTER_RIGHT);
     }
@@ -183,6 +226,7 @@ export default class App {
 
   hint() {
     this.cancelNext();
+    if (this.question && !this.committedAt) this.hints++;
     this.hintSpeed++;
     this.repeat(this.hintSpeed * 0.15);
     if (this.hintSpeed > 3) this.hintSpeed = 0;
@@ -194,6 +238,7 @@ export default class App {
       this.showMsg('Play something first');
       return;
     }
+    this.commit();
     this.checker.setQuestion(null);
     const notes = this.question.notes;
     const degree = notes.length === 1 ? chromaticDegree(notes[0].value - this.questionRef) : null;
@@ -203,16 +248,81 @@ export default class App {
     if (!this.streak.scored) this.els.verdictDiv.hidden = false;
   }
 
+  // The time to answer ends here (the first MIDI key, or Answer), or where it stood when the menu opened.
+  commit() {
+    if (this.committedAt) return;
+    this.committedAt = this.pausedAt ?? Date.now();
+    this.closeMenuSpan();   // answered with the menu open: its span ends here
+  }
+
+  closeMenuSpan() {
+    const last = this.menuSpans && this.menuSpans[this.menuSpans.length - 1];
+    if (last && last[1] == null) last[1] = Date.now() - this.askedAt;
+  }
+
+  // The menu open: the time to answer stands still (opening it is not thinking about the question). On closing, the
+  // question's start moves on by the time it was open.
+  pauseTimer(paused) {
+    const asking = this.question && !this.committedAt && !this.streak.scored;
+    if (paused) {
+      if (this.pausedAt != null) return;
+      this.pausedAt = Date.now();
+      if (asking) this.menuSpans.push([this.pausedAt - this.askedAt, null]);
+      return;
+    }
+    if (this.pausedAt == null) return;
+    if (asking) {
+      this.playedAt += Date.now() - this.pausedAt;
+      this.closeMenuSpan();
+    }
+    this.pausedAt = null;
+  }
+
   // "Did you get it right?": yes keeps the streak going, no ends it; either way the next question follows.
   verdict(right) {
     this.els.verdictDiv.hidden = true;
-    this.score(right);
+    this.score(right, 'self');
     this.nextTimer = setTimeout(() => this.playQuestion(), NEXT_AFTER_VERDICT);
   }
 
-  // The question's first verdict counts, for the streak.
-  score(right) {
-    if (this.streak.score(right)) this.showStreak();
+  // The question's first verdict counts, for the streak and the answer log.
+  score(right, via) {
+    if (!this.streak.score(right)) return;
+    const q = this.question, ref = this.questionRef;
+    const values = q.notes.map((n) => n.value).sort((a, b) => a - b);
+    const single = values.length === 1;
+    const key = single && !q.type ? chromaticDegree(values[0] - ref) : q.key;
+    const last = this.before.last;
+    this.log.add({
+      session: this.session, t: Date.now(),
+      notes: values.length, diatonic: this.diatonic, pivot: this.pivot, voiced: this.voiced,
+      cadence: this.els.cadenceChk.checked,
+      ref, values, name: q.name, key, degree: single ? chromaticDegree(values[0] - ref) : null,
+      start: !last,
+      reset: this.before.reset, helped: !!this.helped, right, via, heard: this.heard,
+      ms: this.committedAt ? this.committedAt - this.playedAt : null, repeats: this.repeats, hints: this.hints, refs: this.refs,
+      menu: this.menuSpans.length ? this.menuSpans : null,
+    });
+    this.last = { key, values };
+    this.showStreak();
+  }
+
+  // Two taps (within 3 s) to clear the answers and the best streak: one by accident doesn't lose them. (Not confirm():
+  // some Web MIDI apps don't show it.)
+  clearStats() {
+    const btn = this.els.clearStatsBtn;
+    if (!this.clearArmed) {
+      this.clearArmed = setTimeout(() => { this.clearArmed = null; btn.textContent = 'Clear Stats'; }, 3000);
+      btn.textContent = 'Tap again to clear';
+      return;
+    }
+    clearTimeout(this.clearArmed);
+    this.clearArmed = null;
+    this.log.clear();
+    this.streak.clear();
+    this.showStreak();
+    btn.textContent = 'Cleared';
+    setTimeout(() => { btn.textContent = 'Clear Stats'; }, 2000);
   }
 
   showStreak() {
@@ -221,6 +331,7 @@ export default class App {
 
   setNoteCount(n) {
     this.noteCount = n;
+    this.last = null;
     this.reset();
   }
 
@@ -230,11 +341,13 @@ export default class App {
 
   // Diatonic and pivot don't go together: ticking one unticks the other.
   setPivot() {
+    this.last = null;
     if (this.pivot) this.els.diatonicChk.checked = false;
     this.reset();
   }
 
   setDiatonic() {
+    this.last = null;
     if (this.diatonic) this.els.pivotChk.checked = false;
     this.reset();
   }

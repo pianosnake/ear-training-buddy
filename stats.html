@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <title>Stats · Ear Training Buddy</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link rel="icon" href="images/icon-192.png">
+  <link rel="apple-touch-icon" href="images/apple-touch-icon.png">
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#356aa0">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+
+<body>
+<div class="stats-scroll">
+<div class="stats-page">
+  <a class="back" href="./"><span class="back-arrow">‹</span>Back</a>
+  <h1>Stats</h1>
+  <p id="summary"></p>
+
+  <section id="modesSection" hidden>
+    <h2>By number of notes</h2>
+    <p class="menu-note">Time: the average from the question to your answer (the first key on a MIDI keyboard, or Show
+      Answer). Hints and references: how many you played, on average, before answering.</p>
+    <table class="stats-table modes-table">
+      <thead><tr><th>Notes</th><th>Answers</th><th>Right</th><th>Time</th><th>Hints</th><th>Ref.</th></tr></thead>
+      <tbody id="modesBody"></tbody>
+    </table>
+  </section>
+
+  <section id="practiceSection" hidden>
+    <h2>Scale degrees</h2>
+    <p class="menu-note">Single notes, by scale degree from the reference. Missed means
+      you got it wrong, or right only after playing the reference again. "Instead, you played …" is the first wrong
+      note you played on a MIDI keyboard.</p>
+    <div id="practiceList"></div>
+  </section>
+
+  <section id="chromaticSection" hidden>
+    <h2>After chromatic notes</h2>
+    <p class="menu-note">Clean answers by how many chromatic notes (♭2 ♭3 ♯4 ♭6 ♭7) came just before, in a row.</p>
+    <table class="stats-table">
+      <thead><tr><th></th><th>After none</th><th>After 1</th><th>After 2+</th></tr></thead>
+      <tbody id="chromaticBody"></tbody>
+    </table>
+  </section>
+
+  <h2>Your data</h2>
+  <div class="stats-actions">
+    <button id="copyBtn" class="pill">Copy data</button>
+    <button id="resetBtn" class="pill">Reset</button>
+  </div>
+  <textarea id="dataText" class="stats-text" readonly hidden></textarea>
+</div>
+</div>
+
+<script type="module" src="js/stats.js"></script>
+
+</body>
+</html>

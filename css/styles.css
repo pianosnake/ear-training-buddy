@@ -128,6 +128,14 @@ body {
 .menu a:link, .menu a:visited {
   color: white;
 }
+.menu-buttons {
+  display: flex;
+  gap: 10px;
+  margin-top: 8px;
+}
+.menu-buttons .pill {
+  font-size: 15px;
+}
 .menu-version {
   margin-top: 8px;
   font-size: 12px;
@@ -270,6 +278,10 @@ h1 {
   cursor: pointer;   /* plays it again */
   transition: transform 60ms, filter 60ms;
 }
+.msg.answer:active, .msg.right:active {
+  transform: translateY(1px);
+  filter: brightness(0.9);
+}
 .msg.answer {
   background: #fff;
   color: #2b5884;
@@ -296,6 +308,43 @@ h1 {
 @keyframes msg-pop {
   from { transform: scale(0.8); opacity: 0; }
   to { transform: scale(1); opacity: 1; }
+}
+/* "Got it?" after Answer, and the streak */
+.verdict {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+  font-size: 18px;
+}
+.verdict[hidden] {
+  display: flex;
+  visibility: hidden;   /* its space kept: the streak below stays put */
+}
+.pill {
+  padding: 6px 16px;
+  border: none;
+  border-radius: 16px;
+  background: #fff;
+  color: #2b5884;
+  font-size: 18px;
+  font-family: inherit;
+  cursor: pointer;
+  transition: transform 60ms, filter 60ms;
+}
+.pill:active {
+  transform: translateY(1px);
+  filter: brightness(0.85);
+}
+.pill .key {
+  color: #7fa6c9;
+  font-size: 12px;
+}
+.streak {
+  margin-top: 14px;
+  color: #c9def0;
+  font-size: 14px;
 }
 
 /* The 1-4 notes choice: radio buttons drawn as notes */
@@ -358,40 +407,130 @@ h1 {
   -webkit-appearance: none;
   appearance: none;
 }
-/* "Got it?" after Answer, and the streak */
-.verdict {
+
+/* stats.html: the page itself doesn't scroll (as the app's), so it scrolls in a box filling the screen: that works in
+   every web view (MIDIWeb's too), whatever the page-wide rules above do */
+.stats-scroll {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  /* unlike the app, text to select and copy */
+  user-select: text;
+  -webkit-user-select: text;
+  -webkit-touch-callout: default;
+}
+.stats-page {
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 16px 16px calc(40px + env(safe-area-inset-bottom));
+  font-size: 15px;
+}
+.stats-page h1 {
+  padding: 12px 0;
+}
+.stats-page a:link, .stats-page a:visited {
+  color: #fff;
+}
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px 4px 0;
+  font-size: 17px;
+  text-decoration: none;
+}
+.back-arrow {
+  font-size: 34px;
+  line-height: 0.8;
+  margin-top: -4px;
+}
+.stats-table {
+  width: 100%;
+  margin: 8px 0 16px;
+  border-collapse: collapse;
+}
+.stats-table th, .stats-table td {
+  padding: 6px 4px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+  text-align: right;
+}
+.stats-table th:first-child, .stats-table td:first-child {
+  text-align: left;
+}
+.stats-table th {
+  color: #c9def0;
+  font-weight: normal;
+  font-size: 13px;
+}
+.stats-actions {
   display: flex;
-  justify-content: center;
+  gap: 12px;
+  margin-top: 16px;
+}
+.pill:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.stats-text {
+  display: block;
+  width: 100%;
+  height: 120px;
+  margin-top: 12px;
+  font-size: 11px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.stats-text[hidden] {
+  display: none;
+}
+
+.stats-page h2 {
+  margin: 28px 0 4px;
+  font-size: 18px;
+}
+.degree-row {
+  padding: 8px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+}
+.degree-row.few {
+  opacity: 0.6;
+}
+.degree-head {
+  display: flex;
   align-items: center;
   gap: 10px;
-  margin-top: 6px;
-  font-size: 18px;
 }
-.verdict[hidden] {
-  display: flex;
-  visibility: hidden;   /* its space kept: the streak below stays put */
+.degree-name {
+  width: 32px;
+  font-size: 20px;
+  font-weight: bold;
 }
-.pill {
-  padding: 6px 16px;
-  border: none;
-  border-radius: 16px;
-  background: #fff;
-  color: #2b5884;
-  font-size: 18px;
-  font-family: inherit;
-  cursor: pointer;
-  transition: transform 60ms, filter 60ms;
+.degree-bar {
+  flex: 1;
+  height: 8px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.2);
+  overflow: hidden;
 }
-.pill:active {
-  transform: translateY(1px);
-  filter: brightness(0.85);
+.degree-fill {
+  height: 100%;
+  background: #ef6b5f;
 }
-.pill .key {
-  color: #7fa6c9;
-  font-size: 12px;
+.degree-count {
+  width: 84px;
+  text-align: right;
+  font-size: 13px;
 }
-.streak {
-  margin-top: 14px;
+.degree-details {
+  margin: 4px 0 0 42px;
+  font-size: 13px;
   color: #c9def0;
+}
+.modes-table {
   font-size: 14px;
 }

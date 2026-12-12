@@ -19,7 +19,13 @@ export class Note extends Playable {
     this.sample = spriteSlot(this.value);   // where in the sprite, and how far to re-pitch it
     this.name = names[this.value % 12];
     if (type) this.name += ' / ' + type;
+    this.type = type;
     this.notes = [this];
+  }
+
+  // What the question asks, for the stats: the degree (Mi) in diatonic mode, else the note's name.
+  get key() {
+    return this.type || this.name;
   }
 }
 

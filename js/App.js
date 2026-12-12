@@ -13,7 +13,7 @@ const SPAN = 12;          // one octave: every note (and chord root) as likely a
 const OPTIONS = 'ear-training-options';   // localStorage: the options, kept across reloads
 const CHECKBOXES = ['diatonicChk', 'pivotChk', 'voicedChk', 'cadenceChk'];
 const BEST = 'ear-training-best';   // localStorage: the best streak
-const NEXT_AFTER_YES = 600;      // ms from "Yes, I got it" to the next question
+const NEXT_AFTER_VERDICT = 600;   // ms from "Got it? Yes / No" to the next question
 const NEXT_AFTER_RIGHT = 1500;   // ms from a right MIDI answer to the next question: time to hear your own notes
 
 export default class App {
@@ -60,8 +60,15 @@ export default class App {
     new KeyboardShortcut('n', () => { if (!els.verdictDiv.hidden) this.verdict(false); });
   }
 
-  showMsg(msg) {
-    this.els.answerDiv.textContent = msg;
+  // A message under the buttons. kind: 'answer' (the answer, on a card), 'right' or 'wrong' (a MIDI answer: a green or
+  // red card), or nothing (a plain note, such as "Play something first").
+  showMsg(msg, kind = '') {
+    const div = this.els.answerDiv;
+    if (!msg) { div.replaceChildren(); return; }
+    const span = document.createElement('span');
+    span.className = kind ? `msg ${kind}` : 'msg';
+    span.textContent = msg;
+    div.replaceChildren(span);
   }
 
   // The reference note, or with "Reference plays cadence" ticked, I–IV–V–I in its key.
@@ -144,7 +151,7 @@ export default class App {
     }
     const result = this.checker.noteOn(value);
     if (result === 'wrong') {
-      this.showMsg('✗ Not quite, try again');
+      this.showMsg('✗ Not quite, try again', 'wrong');
       this.score(false);   // the first try counts
     }
     if (result === 'right') {
@@ -174,17 +181,17 @@ export default class App {
     }
     this.checker.setQuestion(null);
     if (replay) this.repeat();
-    this.showMsg(prefix + this.question.name);
+    this.showMsg(prefix + this.question.name, prefix ? 'right' : 'answer');
     this.reset();
     // Not answered on the keyboard yet: say whether you got it.
     if (!this.streak.scored) this.els.verdictDiv.hidden = false;
   }
 
-  // "Did you get it right?": yes keeps the streak going and plays the next question; no ends the streak.
+  // "Did you get it right?": yes keeps the streak going, no ends it; either way the next question follows.
   verdict(right) {
     this.els.verdictDiv.hidden = true;
     this.score(right);
-    if (right) this.nextTimer = setTimeout(() => this.playQuestion(), NEXT_AFTER_YES);
+    this.nextTimer = setTimeout(() => this.playQuestion(), NEXT_AFTER_VERDICT);
   }
 
   // The question's first verdict counts, for the streak.

@@ -224,8 +224,45 @@ h1 {
   display: block;
   text-align: center;
 }
+/* The answer: on a card that pops in, green when right on the MIDI keyboard; a wrong note on a red one. The space is
+   kept, so the buttons and Got it? don't move. */
 #answerDiv {
-  min-height: 30px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 64px;
+  margin-top: 8px;
+}
+.msg {
+  font-size: 16px;
+  color: #c9def0;
+}
+.msg.answer, .msg.right, .msg.wrong {
+  padding: 8px 24px;
+  border-radius: 14px;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.25);
+  animation: msg-pop 180ms ease-out;
+}
+.msg.answer {
+  background: #fff;
+  color: #2b5884;
+  font-size: 32px;
+  font-weight: bold;
+}
+.msg.right {
+  background: #e3f6e6;
+  color: #1b7a33;
+  font-size: 32px;
+  font-weight: bold;
+}
+.msg.wrong {
+  background: #fdeaea;
+  color: #c62828;
+  font-size: 18px;
+}
+@keyframes msg-pop {
+  from { transform: scale(0.8); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
 }
 
 /* The 1-4 notes choice: radio buttons drawn as notes */
@@ -298,7 +335,8 @@ h1 {
   font-size: 18px;
 }
 .verdict[hidden] {
-  display: none;
+  display: flex;
+  visibility: hidden;   /* its space kept: the streak below stays put */
 }
 .pill {
   padding: 6px 16px;

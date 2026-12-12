@@ -13,9 +13,6 @@
 // before any gesture suspended, and Node (the tests) has none. Nothing here touches `window` until then.
 
 export const SPRITE = {
-  // Written in two parts: MIDIWeb, saving the page for offline use, rewrites anything in a script that looks like a
-  // file name. The page fetches it through its link in index.html anyway (spriteUrl).
-  file: ['./sounds/piano', 'mp3'].join('.'),
   lowest: 36,     // C2 .. G♯6: every note a question can ask for
   highest: 92,
   step: 3,        // a recording every 3 semitones, each played up to a semitone up or down
@@ -23,6 +20,16 @@ export const SPRITE = {
   lead: 0.03,     // silence before each recording's attack
   length: 2.5,    // seconds a note plays (the file fades each one out by then)
 };
+// The sounds, each a sprite laid out as SPRITE says (tools/build-sprite.js makes them), with its link in index.html.
+// The file names are written in two parts: MIDIWeb, saving the page for offline use, rewrites anything in a script
+// that looks like a file name. The page fetches each through its link anyway (spriteUrl).
+export const SOUNDS = {
+  piano: { name: 'Piano', link: 'pianoSprite', file: ['./sounds/piano', 'mp3'].join('.') },
+  epiano: { name: 'Electric Piano', link: 'epianoSprite', file: ['./sounds/epiano', 'mp3'].join('.') },
+};
+export const DEFAULT_SOUND = 'epiano';   // for a first visit (the menu's Output)
+let sound = DEFAULT_SOUND;
+
 const FIRST_ROOT = SPRITE.lowest + 1;   // the lowest recording; it also plays the semitone below it
 
 // The recordings in the sprite, low to high: 37, 40, .. 91.
@@ -37,21 +44,28 @@ export function spriteSlot(value) {
 }
 
 let audio = null;
-let bytes = null;    // Promise of the sprite file, fetched before the first play when preload() is called
-let decoded = null;  // Promise of the decoded sprite
+const bytes = {};    // per sound, Promise of its sprite file, fetched before its first play when preload() is called
+const decoded = {};  // per sound, Promise of its decoded sprite
 
-// The sprite's address: its link in index.html (#pianoSprite), which is where a saved copy (MIDIWeb) put it.
-function spriteUrl() {
-  const link = typeof document !== 'undefined' && document.getElementById('pianoSprite');
-  return link ? link.href : SPRITE.file;
+// A sound's address: its link in index.html (#pianoSprite), which is where a saved copy (MIDIWeb) put it.
+function spriteUrl(name) {
+  const link = typeof document !== 'undefined' && document.getElementById(SOUNDS[name].link);
+  return link ? link.href : SOUNDS[name].file;
 }
 
-// Fetch the sprite early (the page calls this at start), so the first question doesn't wait for the download.
+// The sound the built-in player plays from now on ('piano', 'epiano'), fetched now if it isn't yet.
+export function setSound(name) {
+  if (!SOUNDS[name]) return;
+  sound = name;
+  preload();
+}
+
+// Fetch the sound's sprite early (the page calls this at start), so the first question doesn't wait for the download.
 // Decoding needs the AudioContext, so it waits for the first play.
-export function preload() {
-  if (!bytes) {
-    const url = spriteUrl();
-    bytes = fetch(url).then((res) => {
+export function preload(name = sound) {
+  if (!bytes[name]) {
+    const url = spriteUrl(name);
+    bytes[name] = fetch(url).then((res) => {
       // Status 0 with a body is the file all the same: an app's own scheme (MIDIWeb's saved pages) can answer so.
       if (!res.ok && res.status !== 0) throw new Error(`${url}: ${res.status}`);
       return res.arrayBuffer();
@@ -59,9 +73,9 @@ export function preload() {
       if (!data.byteLength) throw new Error(`${url}: empty`);
       return data;
     });
-    bytes.catch(() => { bytes = null; });   // try again on the first play
+    bytes[name].catch(() => { bytes[name] = null; });   // try again on the first play
   }
-  return bytes;
+  return bytes[name];
 }
 
 function context() {
@@ -80,11 +94,13 @@ function context() {
 }
 
 function sprite(ctx) {
-  if (!decoded) {
-    decoded = preload().then((data) => ctx.decodeAudioData(data));
-    decoded.catch(() => { decoded = null; });   // try again next time
+  const name = sound;
+  if (!decoded[name]) {
+    // decodeAudioData detaches its buffer: a copy, so the fetched bytes stay usable
+    decoded[name] = preload(name).then((data) => ctx.decodeAudioData(data.slice(0)));
+    decoded[name].catch(() => { decoded[name] = null; });   // try again next time
   }
-  return decoded;
+  return decoded[name];
 }
 
 // MIDI output: a port's send() and a channel (0-15), or null for the built-in piano.

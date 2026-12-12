@@ -261,14 +261,21 @@ h1 {
   display: flex;
   justify-content: center;
   align-items: flex-start;   /* the card at the top: as far below the buttons as Got it? is below it */
-  min-height: 74px;
+  height: 74px;
   margin-top: -2px;
+  overflow: visible;   /* the first message, a few lines, runs into Got it?'s row (hidden then): nothing below moves */
 }
 .msg {
+  max-width: 320px;
+  padding-top: 10px;
   font-size: 16px;
+  line-height: 1.4;
   color: #c9def0;
+  text-align: center;
 }
 .msg.answer, .msg.right, .msg.wrong {
+  max-width: none;
+  line-height: normal;
   padding: 8px 24px;
   border-radius: 14px;
   box-shadow: 0 3px 10px rgba(0, 0, 0, 0.25);

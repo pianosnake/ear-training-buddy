@@ -11,7 +11,7 @@ new App(els);
 // here (it ignores user-scalable=no).
 document.addEventListener('touchstart', () => {}, { passive: true });
 document.addEventListener('gesturestart', (e) => e.preventDefault());
-preload();   // the piano sprite, so the first question doesn't wait for it
+preload();   // the chosen sound's sprite, so the first question doesn't wait for it
 
 // Offline as an installed app (sw.js keeps the page's files and samples on the device). Only on the published site, or
 // with ?sw for a test: during development (localhost) the files always come fresh.

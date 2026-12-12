@@ -24,10 +24,15 @@ The following keyboard shortcuts are provided to speed up the exercise:
 - __H__ Play the interval or chord melodically. Plays slower each time it's pressed.
 - __SPACE__ Show the answer
 
-It works offline: on a phone, **Add to Home Screen** installs it as an app, and the piano samples are kept on the
-device after the first visit (one 520 KB file).
+Buddy plays through its own electric piano or piano (☰ › MIDI › Output), or through a MIDI output port to a synth or
+another app. With a MIDI keyboard as the input, play your answer on it: Buddy checks it and moves on.
 
-The sounds are real piano samples from the [University of Iowa Musical Instrument Samples](http://theremin.music.uiowa.edu/MIS.html) available in the Public Domain.
+It works offline: on a phone, **Add to Home Screen** installs it as an app, and the sounds are kept on the device after
+the first visit (520 KB each).
+
+The electric piano is the Tine Electric Piano of the [MuseScore_General](https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/)
+SoundFont (MIT licence); the piano is made from the [University of Iowa Musical Instrument Samples](http://theremin.music.uiowa.edu/MIS.html),
+in the public domain.
 
 ## Development
 
@@ -40,15 +45,18 @@ npm start           # http://localhost:8000, the modules as they are, no caching
 npm test            # the unit tests in tests/, in Node
 npm run build       # the site as GitHub Pages publishes it, in _site/: the modules bundled into one minified js/bundle.js
 npm run preview     # the build, served at http://localhost:8001
-npm run sprite      # sounds/piano.mp3 from the recordings in sounds/ (needs ffmpeg); after changing SPRITE in js/Playable.js
+npm run sprite -- all   # every sound's sprite in sounds/ (needs ffmpeg, and fluidsynth for the electric piano);
+                        # after changing SPRITE or SOUNDS in js/Playable.js. One: npm run sprite -- epiano
 ```
 
 Every push to `master` runs the tests and publishes the build (`.github/workflows/pages.yml`). The version at the
 bottom of the page is `package.json`'s major.minor with the number of commits as the patch.
 
-The piano is one sprite, `sounds/piano.mp3`: a recording every third key, each re-pitched up to a semitone for the keys
-beside it (as a SoundFont maps a key range onto a sample). The recordings in `sounds/` are its source and aren't
-published.
+Each sound is one sprite (`sounds/epiano.mp3`, `sounds/piano.mp3`): a note every third key, each re-pitched up to a
+semitone for the keys beside it (as a SoundFont maps a key range onto a sample). `SOUNDS` in `js/Playable.js` lists
+them and `SOURCES` in `tools/build-sprite.js` says where each one's notes come from: the piano's from the recordings in
+`sounds/` (not published), the electric piano's rendered from the SoundFont by FluidSynth. A new instrument is an entry
+in each and its `<link>` in `index.html`.
 
 `sw.js` (the service worker) runs only on the published site, or locally with `?sw` in the address: during
 development the files always come fresh. `images/icon-*.png` are made from `images/icon.svg`

@@ -17,6 +17,7 @@
        (MIDIWeb) saves it too. The page fetches it through this link (by its id), so a saved copy that moves or renames
        it still finds it. The build adds its ?v=. -->
   <link id="pianoSprite" rel="prefetch" href="sounds/piano.mp3">
+  <link id="epianoSprite" rel="prefetch" href="sounds/epiano.mp3">
 </head>
 
 <body>
@@ -38,7 +39,7 @@
   <div class="midi-out">
     <div class="midi-out-port">
       <label for="midiOutSelect">Output</label>
-      <select id="midiOutSelect"><option value="">Built-in piano</option></select>
+      <select id="midiOutSelect"></select>
     </div>
     <div id="midiChannelRow" class="midi-out-channel" hidden>
       <label for="midiChannelSelect">Channel</label>

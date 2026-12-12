@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'fs';
 import path from 'path';
 import { Note, randomNote, randomDiatonicNote, sampleFile } from '../js/Note.js';
-import { SPRITE, SPRITE_ROOTS, spriteSlot, setMidiOutput } from '../js/Playable.js';
+import { SPRITE, SPRITE_ROOTS, spriteSlot, setMidiOutput, SOUNDS } from '../js/Playable.js';
 import AnswerChecker from '../js/AnswerChecker.js';
 import Streak from '../js/Streak.js';
 import AnswerLog, { compact } from '../js/AnswerLog.js';
@@ -51,18 +51,21 @@ test('sprite: a note re-pitched up still ends before the next recording', () => 
   assert.ok(used < SPRITE.slot, String(used));
 });
 
-test('sprite: the file is there, as long as its slots, and made from recordings that exist', () => {
-  const file = path.join(ROOT, SPRITE.file);
-  assert.ok(fs.existsSync(file));
-  // 80 kbps: about 10 KB a second.
-  const seconds = fs.statSync(file).size / 10000;
-  assert.ok(Math.abs(seconds - SPRITE_ROOTS.length * SPRITE.slot) < 2, `${seconds} s`);
+test('sprites: each sound has its file, as long as its slots; the piano made from recordings that exist', () => {
+  Object.values(SOUNDS).forEach(({ file }) => {
+    assert.ok(fs.existsSync(path.join(ROOT, file)), file);
+    // 80 kbps: about 10 KB a second.
+    const seconds = fs.statSync(path.join(ROOT, file)).size / 10000;
+    assert.ok(Math.abs(seconds - SPRITE_ROOTS.length * SPRITE.slot) < 2, `${file}: ${seconds} s`);
+  });
   SPRITE_ROOTS.forEach((v) => assert.ok(fs.existsSync(path.join(ROOT, sampleFile(v))), sampleFile(v)));
 });
 
-test('index.html names the sprite, so offline saves (MIDIWeb) and sw.js keep it', () => {
+test('index.html names each sprite, so offline saves (MIDIWeb) and sw.js keep them', () => {
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  assert.ok(html.includes(`<link id="pianoSprite" rel="prefetch" href="${SPRITE.file.replace('./', '')}">`));
+  Object.values(SOUNDS).forEach(({ link, file }) => {
+    assert.ok(html.includes(`<link id="${link}" rel="prefetch" href="${file.replace('./', '')}">`), link);
+  });
 });
 
 test('random notes stay in range', () => {

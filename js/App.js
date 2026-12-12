@@ -73,6 +73,9 @@ export default class App {
     new KeyboardShortcut(' ', () => this.showAnswer());
     new KeyboardShortcut('y', () => { if (!els.verdictDiv.hidden) this.verdict(true); });
     new KeyboardShortcut('n', () => { if (!els.verdictDiv.hidden) this.verdict(false); });
+
+    // What to do, until the first question.
+    this.showMsg('Tap New Question and name what you hear, then Show Answer to check. Try questions with 1, 2, 3 or 4 notes. Use a MIDI keyboard for faster input.');
   }
 
   // A message under the buttons. kind: 'answer' (the answer, on a card), 'right' or 'wrong' (a MIDI answer: a green or

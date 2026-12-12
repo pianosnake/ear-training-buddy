@@ -5,9 +5,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta http-equiv="X-UA-Compatible" content="IE=edge">
-  <meta http-equiv="apple-mobile-web-app-capable" content="yes">
-  <meta http-equiv="mobile-web-app-capable" content="yes">
-  <link inline href="css/styles.css" rel="stylesheet" type="text/css"/>
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link rel="canonical" href="https://pianosnake.com/ear-training-buddy/">
+  <link rel="icon" href="images/icon-192.png">
+  <link rel="apple-touch-icon" href="images/apple-touch-icon.png">
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#356aa0">
+  <link rel="stylesheet" href="css/styles.css">
 </head>
 
 <body>
@@ -117,21 +122,10 @@
     <label for="voicedChk">Play open voicing chords</label>
   </div>
 
-  <div class="source"><a href="https://github.com/pianosnake/ear-training-buddy">https://github.com/pianosnake/ear-training-buddy</a></div>
+  <div class="source"><a href="https://github.com/pianosnake/ear-training-buddy">https://github.com/pianosnake/ear-training-buddy</a> <span id="appVersion" hidden></span></div>
 </div>
 
-<script>
-  const js = document.createElement("script");
-
-  if(window.location.href.includes('.github.io')){
-    js.src = "js/bundle.js";
-  }else{
-    js.src = "js/index.js";
-    js.type = "module";
-  }
-
-  document.body.appendChild(js);
-</script>
+<script type="module" src="js/index.js"></script>
 
 </body>
 </html>

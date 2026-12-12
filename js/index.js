@@ -1,10 +1,14 @@
 import App from './App.js';
 
-const elementsWithId = document.querySelectorAll('*[id]');
+// Every element with an id, by its id: els.playBtn, els.refNoteSelect, ...
 const els = {};
-
-elementsWithId.forEach(el => {
-  els[el.id] = el;
-})
+document.querySelectorAll('[id]').forEach((el) => { els[el.id] = el; });
 
 new App(els);
+
+// Offline as an installed app (sw.js keeps the page's files and samples on the device). Only on the published site, or
+// with ?sw for a test: during development (localhost) the files always come fresh.
+const swHere = /(^|\.)pianosnake\.com$|\.github\.io$/.test(location.hostname) || /[?&]sw\b/.test(location.search);
+if (swHere && window.isSecureContext && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => { /* runs as before, online */ });
+}

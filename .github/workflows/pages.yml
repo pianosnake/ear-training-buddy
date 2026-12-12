@@ -1,0 +1,45 @@
+# Publishes the site to GitHub Pages on every push to master (built by tools/build-site.js: the page's ES modules
+# bundled into one minified js/bundle.js, plus index.html, css/styles.css, sounds/,
+# images/, manifest.json and sw.js), except pushes that only change
+# Markdown or tests. Needs Settings › Pages › Source: GitHub Actions.
+name: Pages
+
+on:
+  push:
+    branches: [master]
+    paths-ignore:
+      - '**.md'
+      - 'tests/**'           # not part of the site: a change to the tests alone doesn't publish
+  workflow_dispatch:        # "Run workflow" in the Actions tab publishes by hand
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0        # the whole history: the build counts the commits for the version's patch number
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci
+      - run: npm test           # a broken push isn't published
+      - run: npm run build -- _site
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v5

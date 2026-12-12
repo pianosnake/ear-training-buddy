@@ -1,19 +1,25 @@
 {
   "name": "ear-training-buddy",
-  "version": "1.1.1",
-  "description": "Ear training web app",
-  "main": "index.js",
-  "scripts": {
-    "test": "echo \"Check /tests in a browser\" && exit 1",
-    "build": "webpack"
-  },
-  "author": "",
-  "license": "ISC",
+  "version": "1.2.0",
+  "private": true,
+  "description": "Ear training web app: notes, intervals and chords played randomly or diatonically",
   "repository": "https://github.com/pianosnake/ear-training-buddy",
-  "devDependencies": {
-    "jasmine-core": "^3.3.0",
-    "webpack": "^4.16.5",
-    "webpack-cli": "^3.1.0"
+  "license": "ISC",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
   },
-  "dependencies": {}
+  "scripts": {
+    "start": "http-server -c-1 -p 8000",
+    "test": "node --test tests/Note-spec.js",
+    "build": "node tools/build-site.js",
+    "preview": "node tools/build-site.js && http-server _site -c-1 -p 8001"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "http-server": "^14.1.1"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true
+  }
 }

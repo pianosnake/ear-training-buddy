@@ -1,58 +1,68 @@
-// Notes, Chords and Intervals get play() and stop() methods by extending Playable.
+// Notes, chords and intervals get play() and stop() by extending Playable: anything with a `notes` array of Notes.
+//
+// The audio graph: note buffer source -> note gain -> master gain -> compressor -> speakers.
+//   - Each note's own gain fades it out, which is heard when the notes are played one by one at a slower speed.
+//   - The master gain stops whatever is playing (stop()).
+//   - The compressor keeps several notes at once from clipping.
+// The AudioContext is made on the first play(), which is always from a click or a key: browsers start a context made
+// before any gesture suspended, and Node (the tests) has none. Nothing here touches `window` until then.
 
-// Audio API components:
-// note buffer source -> note gain node -> master gain node -> compressor -> destination
+let audio = null;
+const buffers = new Map();   // sample file -> Promise of its decoded AudioBuffer, shared by every Note with that pitch
 
-// Individual gain nodes are used to fade out the notes individually. this is especially obvious when
-// they are played melodically at a slower tempo
-// Master gain node is used to stop the current Playable
-// Compressor is used to fix clipping from multiple notes playing at the same time
+function context() {
+  if (!audio) {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const compressor = ctx.createDynamicsCompressor();
+    compressor.attack.setValueAtTime(0.03, ctx.currentTime);
+    compressor.connect(ctx.destination);
+    const master = ctx.createGain();
+    master.connect(compressor);
+    audio = { ctx, master };
+  }
+  // iOS suspends the context until a gesture, and after the page was in the background.
+  if (audio.ctx.state === 'suspended') audio.ctx.resume();
+  return audio;
+}
 
-let audioContext;
-let compressor;
-let masterGainNode;
+function load(ctx, file) {
+  if (!buffers.has(file)) {
+    const p = fetch(file)
+      .then((res) => {
+        if (!res.ok) throw new Error(`${file}: ${res.status}`);
+        return res.arrayBuffer();
+      })
+      .then((data) => ctx.decodeAudioData(data));
+    p.catch(() => buffers.delete(file));   // try again next time
+    buffers.set(file, p);
+  }
+  return buffers.get(file);
+}
 
 export default class Playable {
-  constructor() {
-    if (!audioContext) {
-      audioContext = new (window.AudioContext || window.webkitAudioContext)();  //Safari 11.0.3 needs the webkitAudioContext part
-    }
-    if (!compressor) {
-      compressor = audioContext.createDynamicsCompressor();
-      compressor.connect(audioContext.destination);
-    }
-    compressor.attack.setValueAtTime(0.03, audioContext.currentTime);
+  // noteDistance: seconds between the notes, low to high; 0 or none plays them together.
+  play(noteDistance = 0) {
+    const { ctx, master } = context();
+    master.gain.setValueAtTime(1, ctx.currentTime);
 
-    if (!masterGainNode) {
-      masterGainNode = audioContext.createGain();
-      masterGainNode.connect(compressor);
-    }
-  }
-
-  //noteDistance is how long to wait to play the note after invoking this method
-  play(noteDistance) {
-    masterGainNode.gain.setValueAtTime(1, audioContext.currentTime);
-
-    //load the audio for all the notes so they can all play at the same time
-    return Promise.all(this.notes.map(note => note.getAudio(audioContext)))
-      .then(() => {
-        this.notes
-          .sort((a, b) => a.value - b.value)  //sort in case the chord is voiced or inverted
-          .forEach((note, index) => {
-            const source = audioContext.createBufferSource();
-            const gainNode = audioContext.createGain();  //create a gain node for each note
-            const offset = noteDistance ? index * noteDistance : 0;
-
-            source.buffer = note.buffer;
-            source.connect(gainNode);
-            gainNode.connect(masterGainNode);
-            gainNode.gain.setTargetAtTime(0, audioContext.currentTime + offset, 0.5); //fade out
-            source.start(audioContext.currentTime + offset, 0, 2.5); //end around the same time as the fadeout
-          })
-      })
+    // Load every note first, so a chord's notes start together.
+    const notes = [...this.notes].sort((a, b) => a.value - b.value);   // voiced or inverted chords: low to high
+    return Promise.all(notes.map((note) => load(ctx, note.file))).then((decoded) => {
+      const now = ctx.currentTime;
+      decoded.forEach((buffer, index) => {
+        const source = ctx.createBufferSource();
+        const gain = ctx.createGain();
+        const at = now + index * noteDistance;
+        source.buffer = buffer;
+        source.connect(gain);
+        gain.connect(master);
+        gain.gain.setTargetAtTime(0, at, 0.5);   // fade out
+        source.start(at, 0, 2.5);                // ends about when the fade does
+      });
+    });
   }
 
   stop() {
-    masterGainNode.gain.setValueAtTime(0, audioContext.currentTime);
+    if (audio) audio.master.gain.setValueAtTime(0, audio.ctx.currentTime);
   }
 }

@@ -1,53 +1,54 @@
+// The page's DOM wiring. Note, Chord, DiatonicInterval and definitions have no DOM and are tested in Node.
 import { Note, randomNote, randomDiatonicNote } from './Note.js';
 import { randomChord, randomPivotChord, randomDiatonicChord } from './Chord.js';
 import { randomDiatonicInterval } from './DiatonicInterval.js';
 import KeyboardShortcut from './KeyboardShortcut.js';
 
-const bottomNoteValue = 57; //C4=60
-const questionSpan = 15; //one octave=12
+const BOTTOM_NOTE = 57;   // C4 = 60
+const SPAN = 15;          // one octave = 12
 
-let currentQuestion;
-let answered = true;
-let numberOfNotesToPlay = 1;
-let hintSpeed = 0;
-let pivot = false;
-let voiced = false;
-let diatonic = false;
+// The version at the bottom of the page: on the site the build writes it in (__APP_VERSION__); the unbuilt page has none.
+/* global __APP_VERSION__ */
+const APP_VERSION = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : null;
 
 export default class App {
   constructor(els) {
+    this.els = els;
+    this.question = null;
+    this.answered = true;
+    this.noteCount = 1;
+    this.hintSpeed = 0;
+    this.pivot = false;
+    this.voiced = false;
+    this.diatonic = false;
+    this.referenceNote = new Note(els.refNoteSelect.value);
+
     els.playBtn.addEventListener('click', () => this.playQuestion());
     els.hintBtn.addEventListener('click', () => this.hint());
     els.referenceBtn.addEventListener('click', () => this.playReference());
     els.refNoteSelect.addEventListener('change', () => this.changeReference());
-    els.refNoteSelect.addEventListener('click', e => e.stopPropagation());
+    els.refNoteSelect.addEventListener('click', (e) => e.stopPropagation());
     els.answerBtn.addEventListener('click', () => this.showAnswer());
 
-    els.note1Radio.addEventListener('click', () => this.setNumberOfNotesToPlay(1));
-    els.note2Radio.addEventListener('click', () => this.setNumberOfNotesToPlay(2));
-    els.note3Radio.addEventListener('click', () => this.setNumberOfNotesToPlay(3));
-    els.note4Radio.addEventListener('click', () => this.setNumberOfNotesToPlay(4));
+    [1, 2, 3, 4].forEach((n) => els[`note${n}Radio`].addEventListener('click', () => this.setNoteCount(n)));
 
     els.pivotChk.addEventListener('click', () => this.setPivot());
     els.voicedChk.addEventListener('click', () => this.setVoiced());
     els.diatonicChk.addEventListener('click', () => this.setDiatonic());
 
-    this.diatonicChk = els.diatonicChk;
-    this.pivotChk = els.pivotChk;
-    this.playBtnLabel = els.playBtnLabel;
-    this.answerDiv = els.answerDiv;
-    this.refNoteSelect = els.refNoteSelect;
-    this.refNoteLabel = els.refNoteLabel;
-    this.referenceNote = new Note(this.refNoteSelect.value);
-
     new KeyboardShortcut('r', () => this.playQuestion());
     new KeyboardShortcut('a', () => this.playReference());
     new KeyboardShortcut('h', () => this.hint());
     new KeyboardShortcut(' ', () => this.showAnswer());
+
+    if (APP_VERSION) {
+      els.appVersion.textContent = 'v' + APP_VERSION;
+      els.appVersion.hidden = false;
+    }
   }
 
   showMsg(msg) {
-    this.answerDiv.innerHTML = msg;
+    this.els.answerDiv.textContent = msg;
   }
 
   playReference() {
@@ -55,96 +56,87 @@ export default class App {
   }
 
   changeReference() {
-    this.referenceNote = new Note(this.refNoteSelect.value);
-    this.refNoteLabel.innerText = this.referenceNote.name;
+    this.referenceNote = new Note(this.els.refNoteSelect.value);
+    this.els.refNoteLabel.textContent = this.referenceNote.name;
+  }
+
+  newQuestion() {
+    const ref = this.referenceNote.value;
+    if (this.noteCount === 1) {
+      return this.diatonic ? randomDiatonicNote(ref) : randomNote(BOTTOM_NOTE, SPAN);
+    }
+    if (this.diatonic) {
+      return this.noteCount === 2 ? randomDiatonicInterval(ref) : randomDiatonicChord(ref, this.noteCount, this.voiced);
+    }
+    if (this.pivot) return randomPivotChord(ref, this.noteCount, this.voiced);
+    return randomChord(BOTTOM_NOTE, SPAN, this.noteCount, this.voiced);
   }
 
   playQuestion() {
-    if (!answered) {
-      this.repeatLastQuestion();
+    if (!this.answered) {
+      this.repeat();
       return;
     }
-    answered = false;
+    this.answered = false;
     this.referenceNote.stop();
-
-    if (numberOfNotesToPlay === 1) {
-      if (diatonic) {
-        currentQuestion = randomDiatonicNote(this.referenceNote.value);
-      } else {
-        currentQuestion = randomNote(bottomNoteValue, questionSpan);
-      }
-    } else {
-      if (diatonic) {
-        if (numberOfNotesToPlay === 2) {
-          currentQuestion = randomDiatonicInterval(this.referenceNote.value);
-        } else if (numberOfNotesToPlay > 2) {
-          currentQuestion = randomDiatonicChord(this.referenceNote.value, numberOfNotesToPlay, voiced);
-        }
-      } else if (pivot) {
-        currentQuestion = randomPivotChord(this.referenceNote.value, numberOfNotesToPlay, voiced);
-      } else {
-        currentQuestion = randomChord(bottomNoteValue, questionSpan, numberOfNotesToPlay, voiced);
-      }
-    }
-
-    currentQuestion.play();
+    this.question = this.newQuestion();
+    this.question.play();
     this.showMsg('');
-    this.playBtnLabel.innerHTML = 'Repeat';
+    this.els.playBtnLabel.textContent = 'Repeat';
   }
 
-  repeatLastQuestion(noteDistance) {
-    if (!currentQuestion) {
+  repeat(noteDistance) {
+    if (!this.question) {
       this.showMsg('Play something first');
       return;
     }
-    currentQuestion.play(noteDistance);
+    this.question.play(noteDistance);
   }
 
+  // Each hint plays the notes one by one, slower each time; after the fourth it starts again from the first speed.
   hint() {
-    hintSpeed++;
-    //slow down the playing each time the hint button is pressed
-    this.repeatLastQuestion(hintSpeed * 0.15);
-    //reset to original speed
-    if (hintSpeed > 3) hintSpeed = 0;
+    this.hintSpeed++;
+    this.repeat(this.hintSpeed * 0.15);
+    if (this.hintSpeed > 3) this.hintSpeed = 0;
   }
 
   showAnswer() {
-    if (!currentQuestion) {
+    if (!this.question) {
       this.showMsg('Play something first');
       return;
     }
-    this.repeatLastQuestion();
-    this.showMsg(currentQuestion.name);
+    this.repeat();
+    this.showMsg(this.question.name);
     this.reset();
   }
 
-  setNumberOfNotesToPlay(type) {
-    numberOfNotesToPlay = type;
+  setNoteCount(n) {
+    this.noteCount = n;
     this.reset();
   }
 
   setPivot() {
-    pivot = !pivot;
-    diatonic = false;
-    this.diatonicChk.checked = false;
+    this.pivot = !this.pivot;
+    this.diatonic = false;
+    this.els.diatonicChk.checked = false;
     this.reset();
   }
 
   setVoiced() {
-    voiced = !voiced;
+    this.voiced = !this.voiced;
     this.reset();
   }
 
   setDiatonic() {
-    diatonic = !diatonic;
-    pivot = false;
-    this.pivotChk.checked = false;
+    this.diatonic = !this.diatonic;
+    this.pivot = false;
+    this.els.pivotChk.checked = false;
     this.reset();
   }
 
   reset() {
-    this.playBtnLabel.innerHTML = 'New Question';
-    hintSpeed = 0;
-    answered = true;
+    this.els.playBtnLabel.textContent = 'New Question';
+    this.hintSpeed = 0;
+    this.answered = true;
   }
 }

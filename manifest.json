@@ -1,0 +1,16 @@
+{
+  "name": "Ear Training Buddy",
+  "short_name": "Ear Buddy",
+  "description": "Plays notes, intervals and chords, randomly or diatonically, for ear training.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#356aa0",
+  "theme_color": "#356aa0",
+  "icons": [
+    { "src": "images/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "images/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "images/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "images/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

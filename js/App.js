@@ -1,27 +1,31 @@
 // The page's DOM wiring. Note, Chord, DiatonicInterval and definitions have no DOM and are tested in Node.
 import { Note, randomNote, randomDiatonicNote } from './Note.js';
-import { randomChord, randomPivotChord, randomDiatonicChord } from './Chord.js';
+import { randomChord, randomPivotChord, randomDiatonicChord, referenceCadence } from './Chord.js';
 import { randomDiatonicInterval } from './DiatonicInterval.js';
+import { drawDifferent } from './definitions.js';
 import KeyboardShortcut from './KeyboardShortcut.js';
+import AnswerChecker from './AnswerChecker.js';
+import Menu from './Menu.js';
 
 const BOTTOM_NOTE = 57;   // C4 = 60
-const SPAN = 15;          // one octave = 12
-
-// The version at the bottom of the page: on the site the build writes it in (__APP_VERSION__); the unbuilt page has none.
-/* global __APP_VERSION__ */
-const APP_VERSION = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : null;
+const SPAN = 12;          // one octave: every note (and chord root) as likely as any other
+const OPTIONS = 'ear-training-options';   // localStorage: the options, kept across reloads
+const CHECKBOXES = ['diatonicChk', 'pivotChk', 'voicedChk', 'cadenceChk'];
+const NEXT_AFTER_RIGHT = 1500;   // ms from a right MIDI answer to the next question: time to hear your own notes
 
 export default class App {
   constructor(els) {
     this.els = els;
     this.question = null;
     this.answered = true;
-    this.noteCount = 1;
     this.hintSpeed = 0;
-    this.pivot = false;
-    this.voiced = false;
-    this.diatonic = false;
-    this.referenceNote = new Note(els.refNoteSelect.value);
+    // The options as the page shows them: they're read from the page, never kept apart from it. The ones saved on the
+    // last visit are put back first.
+    this.restoreOptions();
+    this.noteCount = [1, 2, 3, 4].find((n) => els[`note${n}Radio`].checked) || 1;
+    this.changeReference();
+    this.checker = new AnswerChecker();
+    this.menu = new Menu(els, (value, on) => this.midiNote(value, on));
 
     els.playBtn.addEventListener('click', () => this.playQuestion());
     els.hintBtn.addEventListener('click', () => this.hint());
@@ -32,32 +36,51 @@ export default class App {
 
     [1, 2, 3, 4].forEach((n) => els[`note${n}Radio`].addEventListener('click', () => this.setNoteCount(n)));
 
-    els.pivotChk.addEventListener('click', () => this.setPivot());
-    els.voicedChk.addEventListener('click', () => this.setVoiced());
-    els.diatonicChk.addEventListener('click', () => this.setDiatonic());
+    els.pivotChk.addEventListener('change', () => this.setPivot());
+    els.voicedChk.addEventListener('change', () => this.reset());
+    els.diatonicChk.addEventListener('change', () => this.setDiatonic());
+    els.cadenceChk.addEventListener('change', () => this.saveOptions());
 
     new KeyboardShortcut('r', () => this.playQuestion());
     new KeyboardShortcut('a', () => this.playReference());
     new KeyboardShortcut('h', () => this.hint());
     new KeyboardShortcut(' ', () => this.showAnswer());
-
-    if (APP_VERSION) {
-      els.appVersion.textContent = 'v' + APP_VERSION;
-      els.appVersion.hidden = false;
-    }
   }
 
   showMsg(msg) {
     this.els.answerDiv.textContent = msg;
   }
 
+  // The reference note, or with "Reference plays cadence" ticked, I–IV–V–I in its key.
   playReference() {
-    this.referenceNote.play();
+    this.cancelNext();
+    this.referenceNote.stop();
+    (this.els.cadenceChk.checked ? referenceCadence(this.referenceNote.value) : this.referenceNote).play();
   }
 
   changeReference() {
     this.referenceNote = new Note(this.els.refNoteSelect.value);
     this.els.refNoteLabel.textContent = this.referenceNote.name;
+    this.saveOptions();
+  }
+
+  // The ticks, the number of notes and the reference note, as the page shows them now.
+  saveOptions() {
+    const options = { notes: this.noteCount, reference: this.els.refNoteSelect.value };
+    CHECKBOXES.forEach((id) => { options[id] = this.els[id].checked; });
+    try { localStorage.setItem(OPTIONS, JSON.stringify(options)); } catch (e) { /* private mode: not kept */ }
+  }
+
+  restoreOptions() {
+    let options;
+    try { options = JSON.parse(localStorage.getItem(OPTIONS)); } catch (e) { options = null; }
+    if (!options) return;
+    CHECKBOXES.forEach((id) => { if (typeof options[id] === 'boolean') this.els[id].checked = options[id]; });
+    const radio = this.els[`note${options.notes}Radio`];
+    if (radio) radio.checked = true;
+    if ([...this.els.refNoteSelect.options].some((o) => o.value === options.reference)) {
+      this.els.refNoteSelect.value = options.reference;
+    }
   }
 
   newQuestion() {
@@ -73,13 +96,16 @@ export default class App {
   }
 
   playQuestion() {
+    this.cancelNext();
     if (!this.answered) {
       this.repeat();
       return;
     }
     this.answered = false;
     this.referenceNote.stop();
-    this.question = this.newQuestion();
+    // Never the same answer twice in a row.
+    this.question = drawDifferent(() => this.newQuestion(), this.question && this.question.name);
+    this.checker.setQuestion(this.question.notes.map((n) => n.value));
     this.question.play();
     this.showMsg('');
     this.els.playBtnLabel.textContent = 'Repeat';
@@ -93,20 +119,42 @@ export default class App {
     this.question.play(noteDistance);
   }
 
+  // A note played on the MIDI input: right shows the answer (not played again: you just played it, and hearing both
+  // doubles it), then plays a new question shortly after (unless a button or key comes first).
+  midiNote(value, on) {
+    if (!on) {
+      this.checker.noteOff(value);
+      return;
+    }
+    const result = this.checker.noteOn(value);
+    if (result === 'wrong') this.showMsg('✗ Not quite, try again');
+    if (result === 'right') {
+      this.showAnswer('✓ ', false);
+      this.nextTimer = setTimeout(() => this.playQuestion(), NEXT_AFTER_RIGHT);
+    }
+  }
+
   // Each hint plays the notes one by one, slower each time; after the fourth it starts again from the first speed.
+  cancelNext() {
+    clearTimeout(this.nextTimer);
+    this.nextTimer = null;
+  }
+
   hint() {
+    this.cancelNext();
     this.hintSpeed++;
     this.repeat(this.hintSpeed * 0.15);
     if (this.hintSpeed > 3) this.hintSpeed = 0;
   }
 
-  showAnswer() {
+  showAnswer(prefix = '', replay = true) {
     if (!this.question) {
       this.showMsg('Play something first');
       return;
     }
-    this.repeat();
-    this.showMsg(this.question.name);
+    this.checker.setQuestion(null);
+    if (replay) this.repeat();
+    this.showMsg(prefix + this.question.name);
     this.reset();
   }
 
@@ -115,28 +163,27 @@ export default class App {
     this.reset();
   }
 
-  setPivot() {
-    this.pivot = !this.pivot;
-    this.diatonic = false;
-    this.els.diatonicChk.checked = false;
-    this.reset();
-  }
+  get diatonic() { return this.els.diatonicChk.checked; }
+  get pivot() { return this.els.pivotChk.checked; }
+  get voiced() { return this.els.voicedChk.checked; }
 
-  setVoiced() {
-    this.voiced = !this.voiced;
+  // Diatonic and pivot don't go together: ticking one unticks the other.
+  setPivot() {
+    if (this.pivot) this.els.diatonicChk.checked = false;
     this.reset();
   }
 
   setDiatonic() {
-    this.diatonic = !this.diatonic;
-    this.pivot = false;
-    this.els.pivotChk.checked = false;
+    if (this.diatonic) this.els.pivotChk.checked = false;
     this.reset();
   }
 
+  // After any change of options (and an answer): a new question next, and the options saved.
   reset() {
+    this.cancelNext();
     this.els.playBtnLabel.textContent = 'New Question';
     this.hintSpeed = 0;
     this.answered = true;
+    this.saveOptions();
   }
 }

@@ -6,6 +6,11 @@ const els = {};
 document.querySelectorAll('[id]').forEach((el) => { els[el.id] = el; });
 
 new App(els);
+
+// iOS Safari: a touch listener makes :active (the buttons' pressed look) show on tap, and pinch zoom is only stopped
+// here (it ignores user-scalable=no).
+document.addEventListener('touchstart', () => {}, { passive: true });
+document.addEventListener('gesturestart', (e) => e.preventDefault());
 preload();   // the piano sprite, so the first question doesn't wait for it
 
 // Offline as an installed app (sw.js keeps the page's files and samples on the device). Only on the published site, or

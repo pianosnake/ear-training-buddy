@@ -1,13 +1,15 @@
-// Note, Chord and DiatonicInterval: what they hold and name. (Playing needs a browser.)
+// Note, Chord and DiatonicInterval: what they hold and name; the sprite; checking MIDI answers; MIDI output.
+// (Playing the built-in piano needs a browser.)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'fs';
 import path from 'path';
 import { Note, randomNote, randomDiatonicNote, sampleFile } from '../js/Note.js';
-import { SPRITE, SPRITE_ROOTS, spriteSlot } from '../js/Playable.js';
-import { Chord, randomChord, randomPivotChord, randomDiatonicChord } from '../js/Chord.js';
+import { SPRITE, SPRITE_ROOTS, spriteSlot, setMidiOutput } from '../js/Playable.js';
+import AnswerChecker from '../js/AnswerChecker.js';
+import { Chord, randomChord, randomPivotChord, randomDiatonicChord, referenceCadence } from '../js/Chord.js';
 import { randomDiatonicInterval } from '../js/DiatonicInterval.js';
-import { chordTypes } from '../js/definitions.js';
+import { chordTypes, drawDifferent } from '../js/definitions.js';
 
 const ROOT = path.join(import.meta.dirname, '..');
 const REPS = 50;
@@ -55,9 +57,9 @@ test('sprite: the file is there, as long as its slots, and made from recordings 
   SPRITE_ROOTS.forEach((v) => assert.ok(fs.existsSync(path.join(ROOT, sampleFile(v))), sampleFile(v)));
 });
 
-test('sw.js keeps the sprite at install', () => {
-  const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-  assert.ok(sw.includes(`'${SPRITE.file.replace('./', '')}'`));
+test('index.html names the sprite, so offline saves (MIDIWeb) and sw.js keep it', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  assert.ok(html.includes(`<link id="pianoSprite" rel="prefetch" href="${SPRITE.file.replace('./', '')}">`));
 });
 
 test('random notes stay in range', () => {
@@ -98,6 +100,18 @@ test('random pivot chords contain the pivot note', () => {
   }
 });
 
+test('random pivot chords with open voicing still sound the reference note at its own pitch', () => {
+  for (let ref = 60; ref <= 71; ref++) {
+    for (const count of [3, 4]) {
+      for (let i = 0; i < REPS; i++) {
+        const chord = randomPivotChord(ref, count, true);
+        assert.ok(values(chord).includes(ref), `${ref}: ${chord.name} ${values(chord)}`);
+        values(chord).forEach((v) => assert.ok(v >= SPRITE.lowest && v <= SPRITE.highest, `${chord.name} ${v}`));
+      }
+    }
+  }
+});
+
 test('random diatonic chords are in the reference key', () => {
   for (const count of [3, 4]) {
     for (let i = 0; i < REPS; i++) {
@@ -107,12 +121,176 @@ test('random diatonic chords are in the reference key', () => {
   }
 });
 
-test('random diatonic interval: two different notes within an octave, named', () => {
+test('random diatonic interval: two different notes within an octave, named low to high', () => {
   const names = chordTypes.chromatic[2].map((c) => c.type);
   for (let i = 0; i < REPS; i++) {
     const iv = randomDiatonicInterval(60);
     const [a, b] = values(iv);
-    assert.ok(a !== b && Math.abs(a - b) <= 12);
+    assert.ok(a < b && b - a <= 12, `${a} ${b}: low to high, within an octave`);
     assert.ok(names.includes(iv.type), iv.name);
+    assert.equal(iv.name, `${iv.type} (${iv.notes[0].name} - ${iv.notes[1].name})`);
+    assert.equal(chordTypes.chromatic[2].find((c) => c.type === iv.type).def[1], b - a, iv.name);
+  }
+});
+
+test('answer checker: right in any octave and order, together or one at a time', () => {
+  const c = new AnswerChecker();
+  assert.equal(c.noteOn(60), null, 'no question: nothing to say');
+
+  c.setQuestion([60, 64, 67]);   // C major
+  assert.equal(c.noteOn(52), null);   // E, an octave down
+  assert.equal(c.noteOn(72), null);   // C, an octave up
+  c.noteOff(52); c.noteOff(72);       // one at a time is fine
+  assert.equal(c.noteOn(55), 'right');
+  assert.equal(c.noteOn(60), null, 'checking stops once right');
+
+  c.setQuestion([69]);
+  assert.equal(c.noteOn(57), 'right', 'one note, another octave');
+});
+
+test('answer checker: a wrong note says so once; the next try starts with every key up', () => {
+  const c = new AnswerChecker();
+  c.setQuestion([60, 63]);
+  assert.equal(c.noteOn(60), null);
+  assert.equal(c.noteOn(64), 'wrong');
+  assert.equal(c.noteOn(63), null, 'still in the wrong try');
+  c.noteOff(64); c.noteOff(63);
+  assert.equal(c.noteOn(63), null, 'C is still down: the same try');
+  c.noteOff(63); c.noteOff(60);
+  assert.equal(c.noteOn(63), null, 'a new try');
+  assert.equal(c.noteOn(48), 'right');
+});
+
+test('answer checker: an octave question is one pitch class; no question after setQuestion(null)', () => {
+  const c = new AnswerChecker();
+  c.setQuestion([60, 72]);
+  assert.equal(c.noteOn(48), 'right');
+  c.setQuestion([60]);
+  c.setQuestion(null);
+  assert.equal(c.noteOn(61), null);
+});
+
+test('MIDI output: note-ons spaced by the hint, note-offs after the note length, stop ends them', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const sent = [];
+  setMidiOutput({ send: (bytes) => sent.push(bytes) }, 2);   // channel 3
+  try {
+    new Chord(60, 'Major', [0, 4, 7]).play(0.5);
+    t.mock.timers.tick(0);
+    assert.deepEqual(sent, [[0x92, 60, 85]]);
+    t.mock.timers.tick(1000);
+    assert.deepEqual(sent.slice(1), [[0x92, 64, 85], [0x92, 67, 85]]);
+    t.mock.timers.tick(SPRITE.length * 1000 - 1000);
+    assert.deepEqual(sent.slice(3), [[0x82, 60, 0]], 'C ends first');
+
+    sent.length = 0;
+    new Note(64).play();   // E again while it sounds: ended, then played
+    t.mock.timers.tick(0);
+    assert.deepEqual(sent, [[0x82, 64, 0], [0x92, 64, 100]]);
+
+    sent.length = 0;
+    new Note(64).stop();
+    assert.deepEqual(sent.map((m) => m[1]).sort(), [64, 67]);
+    t.mock.timers.tick(10000);
+    assert.equal(sent.length, 2, 'nothing more after stop');
+  } finally {
+    setMidiOutput(null);
+  }
+});
+
+test('MIDI output: choosing the same port again leaves sounding notes alone', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const sent = [];
+  const port = { send: (bytes) => sent.push(bytes) };
+  setMidiOutput(port, 0);
+  try {
+    new Note(60).play();
+    t.mock.timers.tick(0);
+    setMidiOutput(port, 0);   // what a port opening does (the menu sets the output again on every port change)
+    assert.deepEqual(sent, [[0x90, 60, 100]], 'no note-off yet');
+    t.mock.timers.tick(SPRITE.length * 1000);
+    assert.deepEqual(sent[1], [0x80, 60, 0]);
+
+    new Note(62).play();
+    t.mock.timers.tick(0);
+    setMidiOutput(port, 5);   // another channel: the notes on the old one end
+    assert.deepEqual(sent.slice(-1), [[0x80, 62, 0]]);
+  } finally {
+    setMidiOutput(null);
+  }
+});
+
+test('drawDifferent: never the same answer twice in a row; gives up when there is only one', () => {
+  let last = null;
+  for (let i = 0; i < REPS * 4; i++) {
+    const q = drawDifferent(() => randomDiatonicChord(60, 3), last);
+    assert.notEqual(q.name, last);
+    last = q.name;
+  }
+  assert.equal(drawDifferent(() => ({ name: 'only' }), 'only').name, 'only');
+});
+
+test('random notes over one octave: every note as likely', () => {
+  const counts = {};
+  for (let i = 0; i < 12000; i++) {
+    const name = randomNote(57, 12).name;
+    counts[name] = (counts[name] || 0) + 1;
+  }
+  assert.equal(Object.keys(counts).length, 12);
+  Object.entries(counts).forEach(([name, n]) => assert.ok(n > 800 && n < 1200, `${name}: ${n} of 12000`));
+});
+
+test('random diatonic interval: every interval as likely, each from the scale', () => {
+  const counts = {};
+  const scale = [0, 2, 4, 5, 7, 9, 11];
+  for (let i = 0; i < 12000; i++) {
+    const iv = randomDiatonicInterval(62);   // D major
+    counts[iv.type] = (counts[iv.type] || 0) + 1;
+    iv.notes.forEach((n) => assert.ok(scale.includes(((n.value - 62) % 12 + 12) % 12), iv.name));
+    assert.ok(iv.notes[0].value >= 62 - 12 && iv.notes[1].value <= 62 + 11, iv.name);
+  }
+  assert.deepEqual(Object.keys(counts).sort(), chordTypes.chromatic[2].map((c) => c.type).sort(), 'all 12 intervals');
+  Object.entries(counts).forEach(([type, n]) => assert.ok(n > 800 && n < 1200, `${type}: ${n} of 12000`));
+});
+
+test('reference cadence: I IV V I in the reference key, legato, the last ringing out', () => {
+  const cadence = referenceCadence(62);   // D major
+  const names = (chord) => chord.notes.map((n) => n.name);
+  assert.deepEqual(cadence.chords.map(names), [
+    ['D', 'D', 'F♯', 'A'], ['G', 'D', 'G', 'B'], ['A', 'C♯', 'E', 'A'], ['D', 'D', 'F♯', 'A']]);
+  assert.deepEqual(cadence.chords.map((c) => c.notes[0].value), [50, 55, 57, 50], 'each over its root in the bass');
+
+  const plan = cadence.timing();
+  assert.equal(plan.length, 16);
+  const gap = cadence.gap, end = 3 * gap;
+  assert.deepEqual([...new Set(plan.map((p) => p.at))], [0, gap, 2 * gap, end]);
+  plan.filter((p) => p.at < end).forEach((p) => assert.ok(p.length > gap && p.length < 1.5 * gap, 'held into the next chord'));
+  plan.filter((p) => p.at === end).forEach((p) => assert.equal(p.length, SPRITE.length));
+  cadence.notes.forEach((n) => assert.ok(n.value >= SPRITE.lowest && n.value <= SPRITE.highest));
+});
+
+test('MIDI output: a progression ends each chord just after the next starts, and stop cancels the rest', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const sent = [];
+  setMidiOutput({ send: (bytes) => sent.push(bytes) }, 0);
+  try {
+    referenceCadence(60).play();
+    t.mock.timers.tick(0);
+    assert.deepEqual(sent.filter((m) => m[0] === 0x90).map((m) => m[2]), [70, 70, 70, 70], 'the first chord, softly');
+    const gap = referenceCadence(60).gap * 1000;
+    t.mock.timers.tick(gap);
+    assert.equal(sent.length, 4 + 2 + 3, 'C4, in both chords, ended and played again; the other notes of the second');
+    const second = sent.slice(4, 9).map((m) => m.join(' '));
+    assert.ok(second.indexOf('128 60 0') >= 0 && second.indexOf('128 60 0') < second.indexOf('144 60 70'), second.join(', '));
+    t.mock.timers.tick(gap * 0.15);
+    assert.ok(sent.slice(9).filter((m) => m[0] === 0x80).length === 3, 'the rest of the first chord let go just after');
+    t.mock.timers.tick(gap * 0.85);
+    new Note(60).stop();
+    const count = sent.length;
+    t.mock.timers.tick(10000);
+    assert.equal(sent.length, count, 'nothing more after stop');
+    assert.ok(sent.slice(-4).every((m) => m[0] === 0x80));
+  } finally {
+    setMidiOutput(null);
   }
 });

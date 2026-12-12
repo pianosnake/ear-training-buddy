@@ -3,9 +3,10 @@
 // with ?sw for a test); during development (localhost) the files always come fresh. Adapted from the arranger's sw.js.
 //
 // Every same-origin GET is answered from the cache when it's there:
-//   - A file with a version (?v=…, how the built index.html names js/bundle.js and css/styles.css) never changes:
+//   - A file with a version (?v=…, how the built index.html names js/bundle.js, css/styles.css and the piano sprite)
+//     never changes:
 //     cache only. When a new version of a file is kept, its older ones are deleted.
-//   - Everything else (the page itself, the piano sprite, the manifest and icons) is checked in the background each time, and the new
+//   - Everything else (the page itself, the manifest and icons) is checked in the background each time, and the new
 //     copy is used the next time. A new index.html is only kept once the files it names are kept too, so an update
 //     can't leave a page offline that asks for files it doesn't have.
 //   - Not in the cache: the network, and the answer is kept. No network: any version of that file.
@@ -14,8 +15,8 @@
 
 const CACHE = 'ear-training-2';   // the cache's name: keep it (a new name empties the phone's copy)
 const SCOPE = self.registration.scope;
-// Kept at install, besides what index.html names. sounds/piano.mp3 is SPRITE.file in js/Playable.js.
-const EXTRA = ['sounds/piano.mp3', 'manifest.json', 'images/icon-192.png', 'images/icon-512.png'];
+// Kept at install, besides what index.html names (which includes the piano sprite, with its ?v=).
+const EXTRA = ['manifest.json', 'images/icon-192.png', 'images/icon-512.png'];
 
 const versioned = (url) => /[?&]v=/.test(new URL(url).search);
 const sameOrigin = (url) => new URL(url).origin === self.location.origin;

@@ -66,3 +66,11 @@ export const chordTypes = {
 export function pickRandom(array){
   return array[Math.floor(Math.random() * array.length)];
 }
+
+// A new question from make(), with a different answer (name) from the last one. Gives up after 50 draws, for a choice
+// with a single answer.
+export function drawDifferent(make, lastName) {
+  let q = make();
+  for (let i = 0; i < 50 && q.name === lastName; i++) q = make();
+  return q;
+}

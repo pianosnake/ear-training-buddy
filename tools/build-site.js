@@ -4,7 +4,7 @@
 // sounds/ that the sprite is made from aren't published. Nothing else is published (not js/*.js, tests/ or tools/).
 //   npm run build            (node tools/build-site.js [out])
 //   npm run preview          the build, served at http://localhost:8001
-// Versions (?v=): js/bundle.js and css/styles.css get their content's hash, so a changed file is fetched again and nobody
+// Versions (?v=): js/bundle.js, css/styles.css and sounds/piano.mp3 get their content's hash, so a changed file is fetched again and nobody
 // bumps them by hand. The page shows the version, written into the bundle as __APP_VERSION__: package.json's
 // major.minor and the number of commits as the patch (1.2.52), so each push gets a higher one. Without the whole git
 // history (a shallow clone, no git): package.json's as it is.
@@ -54,8 +54,11 @@ const tag = `<script type="module" src="${ENTRY}"></script>`;
 if (html.split(tag).length !== 2) throw new Error(`index.html: expected one ${tag}`);
 const css = `<link rel="stylesheet" href="${CSS}">`;
 if (html.split(css).length !== 2) throw new Error(`index.html: expected one ${css}`);
+const sprite = '<link id="pianoSprite" rel="prefetch" href="sounds/piano.mp3">';
+if (html.split(sprite).length !== 2) throw new Error(`index.html: expected one ${sprite}`);
 const page = html
   .replace(tag, `<script src="${BUNDLE}?v=${sha(min)}"></script>`)
+  .replace(sprite, sprite.replace('piano.mp3', `piano.mp3?v=${sha(fs.readFileSync(path.join(root, 'sounds/piano.mp3')))}`))
   .replace(css, `<link rel="stylesheet" href="${CSS}?v=${sha(fs.readFileSync(path.join(root, CSS)))}">`);
 fs.writeFileSync(path.join(out, 'index.html'), page);
 

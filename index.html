@@ -3,7 +3,7 @@
 <head>
   <title>Ear Training Buddy</title>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <meta http-equiv="X-UA-Compatible" content="IE=edge">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
@@ -13,9 +13,42 @@
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#356aa0">
   <link rel="stylesheet" href="css/styles.css">
+  <!-- The piano sprite, which the page fetches by script: named here so that an app saving the page for offline use
+       (MIDIWeb) saves it too. The page fetches it through this link (by its id), so a saved copy that moves or renames
+       it still finds it. The build adds its ?v=. -->
+  <link id="pianoSprite" rel="prefetch" href="sounds/piano.mp3">
 </head>
 
 <body>
+<button id="menuBtn" class="menu-btn" aria-label="Menu" aria-expanded="false" aria-controls="menu">
+  <svg viewBox="0 0 24 24" width="28" height="28" stroke="#fff" stroke-width="2" stroke-linecap="round">
+    <path class="menu-icon-open" d="M3 6h18M3 12h18M3 18h18"/>
+    <path class="menu-icon-close" d="M5 5l14 14M19 5L5 19"/>
+  </svg>
+</button>
+<div id="menu" class="menu" hidden>
+  <h2>Questions</h2>
+  <label class="menu-check"><input type="checkbox" id="diatonicChk"> Diatonic</label>
+  <label class="menu-check"><input type="checkbox" id="pivotChk"> Make reference note part of chord</label>
+  <label class="menu-check"><input type="checkbox" id="voicedChk"> Play open voicing chords</label>
+  <label class="menu-check"><input type="checkbox" id="cadenceChk"> Reference plays cadence</label>
+  <hr>
+  <h2>MIDI</h2>
+  <p id="midiStatus" class="menu-note" hidden></p>
+  <label for="midiOutSelect">Output</label>
+  <select id="midiOutSelect"><option value="">Built-in piano</option></select>
+  <div id="midiChannelRow" hidden>
+    <label for="midiChannelSelect">Output channel</label>
+    <select id="midiChannelSelect"></select>
+  </div>
+  <label for="midiInSelect">Input</label>
+  <select id="midiInSelect"><option value="">None</option></select>
+  <p class="menu-note">Play the answer on your keyboard, in any octave. When it's right, the next question follows.</p>
+  <hr>
+  <a href="https://github.com/pianosnake/ear-training-buddy/issues" target="_blank" rel="noopener">Feedback</a>
+  <div id="appVersion" class="menu-version"></div>
+</div>
+
 <div class="container">
   <h1>Ear Training Buddy</h1>
 
@@ -67,8 +100,8 @@
 
 
   <div class="btn w-25" id="referenceBtn">
-    <div class="description">Reference note [A]</div>
-    <div id="refNoteLabel" class="unselectable">A</div>
+    <div class="description">Reference [A]</div>
+    <div id="refNoteLabel">A</div>
     <svg width="18" height="18" viewBox="0 0 18 18" style="fill:#fff;stroke:#fff"><path d="M5 8l4 4 4-4z"/></svg>
     <select id="refNoteSelect">
       <option value="60">C</option>
@@ -86,12 +119,12 @@
     </select>
   </div>
 
-  <div class="btn w-75 unselectable" id="playBtn">
+  <div class="btn w-75" id="playBtn">
     <div class="description">[R]</div>
     <span id="playBtnLabel">New Question</span>
   </div>
   
-  <div class="btn w-25 unselectable" id="hintBtn">
+  <div class="btn w-25" id="hintBtn">
     <div class="description">Hint [H]</div>
     <svg width="38" height="38" viewBox="-2 0 27 25" style="fill:#fff;stroke:#fff">
       <defs>
@@ -105,24 +138,11 @@
       <path d="M5.93 5.19 23.94 0V2.5L5.93 7.69v-2.5" />
     </svg>
   </div>
-  <div class="btn w-75 unselectable" id="answerBtn">
+  <div class="btn w-75" id="answerBtn">
       <div class="description">[SPACE]</div>
     Answer</div>
 
   <div id="answerDiv" class="center"></div>
-
-  <div class="options">
-    <input type="checkbox" id="diatonicChk">
-    <label for="diatonicChk">Diatonic</label>
-
-    <input type="checkbox" id="pivotChk">
-    <label for="pivotChk">Make reference note part of chord</label>
-
-    <input type="checkbox" id="voicedChk">
-    <label for="voicedChk">Play open voicing chords</label>
-  </div>
-
-  <div class="source"><a href="https://github.com/pianosnake/ear-training-buddy">https://github.com/pianosnake/ear-training-buddy</a> <span id="appVersion" hidden></span></div>
 </div>
 
 <script type="module" src="js/index.js"></script>

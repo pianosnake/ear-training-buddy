@@ -10,6 +10,7 @@ import AnswerChecker from '../js/AnswerChecker.js';
 import { Chord, randomChord, randomPivotChord, randomDiatonicChord, referenceCadence } from '../js/Chord.js';
 import { randomDiatonicInterval } from '../js/DiatonicInterval.js';
 import { chordTypes, drawDifferent } from '../js/definitions.js';
+import Streak from '../js/Streak.js';
 
 const ROOT = path.join(import.meta.dirname, '..');
 const REPS = 50;
@@ -293,4 +294,22 @@ test('MIDI output: a progression ends each chord just after the next starts, and
   } finally {
     setMidiOutput(null);
   }
+});
+
+test('streak: counts right answers in a row, each question once; the best is kept', () => {
+  let kept = '4';
+  const store = { get: () => kept, set: (b) => { kept = String(b); } };
+  const s = new Streak(store);
+  assert.deepEqual([s.count, s.best], [0, 4], 'the best from an earlier visit');
+  assert.equal(s.score(true), false, 'no question yet');
+
+  for (let i = 0; i < 5; i++) { s.newQuestion(); assert.equal(s.score(true), true); }
+  assert.deepEqual([s.count, s.best, kept], [5, 5, '5']);
+
+  s.newQuestion();
+  assert.equal(s.score(false), true, 'a wrong note on the keyboard');
+  assert.equal(s.score(true), false, 'then right: the first verdict counted');
+  assert.deepEqual([s.count, s.best], [0, 5]);
+
+  assert.equal(new Streak({ get: () => null, set: () => {} }).best, 0, 'nothing kept yet');
 });

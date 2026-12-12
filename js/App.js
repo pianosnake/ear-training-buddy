@@ -6,11 +6,14 @@ import { drawDifferent } from './definitions.js';
 import KeyboardShortcut from './KeyboardShortcut.js';
 import AnswerChecker from './AnswerChecker.js';
 import Menu from './Menu.js';
+import Streak from './Streak.js';
 
 const BOTTOM_NOTE = 57;   // C4 = 60
 const SPAN = 12;          // one octave: every note (and chord root) as likely as any other
 const OPTIONS = 'ear-training-options';   // localStorage: the options, kept across reloads
 const CHECKBOXES = ['diatonicChk', 'pivotChk', 'voicedChk', 'cadenceChk'];
+const BEST = 'ear-training-best';   // localStorage: the best streak
+const NEXT_AFTER_YES = 600;      // ms from "Yes, I got it" to the next question
 const NEXT_AFTER_RIGHT = 1500;   // ms from a right MIDI answer to the next question: time to hear your own notes
 
 export default class App {
@@ -25,6 +28,11 @@ export default class App {
     this.noteCount = [1, 2, 3, 4].find((n) => els[`note${n}Radio`].checked) || 1;
     this.changeReference();
     this.checker = new AnswerChecker();
+    this.streak = new Streak({
+      get: () => { try { return localStorage.getItem(BEST); } catch (e) { return null; } },
+      set: (best) => { try { localStorage.setItem(BEST, String(best)); } catch (e) { /* private mode: not kept */ } },
+    });
+    this.showStreak();
     this.menu = new Menu(els, (value, on) => this.midiNote(value, on));
 
     els.playBtn.addEventListener('click', () => this.playQuestion());
@@ -33,6 +41,9 @@ export default class App {
     els.refNoteSelect.addEventListener('change', () => this.changeReference());
     els.refNoteSelect.addEventListener('click', (e) => e.stopPropagation());
     els.answerBtn.addEventListener('click', () => this.showAnswer());
+    // Buttons, not keys: let go of their focus, so SPACE (Answer) works next and doesn't press them again.
+    els.yesBtn.addEventListener('click', (e) => { e.currentTarget.blur(); this.verdict(true); });
+    els.noBtn.addEventListener('click', (e) => { e.currentTarget.blur(); this.verdict(false); });
 
     [1, 2, 3, 4].forEach((n) => els[`note${n}Radio`].addEventListener('click', () => this.setNoteCount(n)));
 
@@ -45,6 +56,8 @@ export default class App {
     new KeyboardShortcut('a', () => this.playReference());
     new KeyboardShortcut('h', () => this.hint());
     new KeyboardShortcut(' ', () => this.showAnswer());
+    new KeyboardShortcut('y', () => { if (!els.verdictDiv.hidden) this.verdict(true); });
+    new KeyboardShortcut('n', () => { if (!els.verdictDiv.hidden) this.verdict(false); });
   }
 
   showMsg(msg) {
@@ -101,11 +114,14 @@ export default class App {
       this.repeat();
       return;
     }
+    // Moving on without saying whether you got it counts as a no: the streak is for answers you commit to.
+    if (!this.els.verdictDiv.hidden) this.verdict(false);
     this.answered = false;
     this.referenceNote.stop();
     // Never the same answer twice in a row.
     this.question = drawDifferent(() => this.newQuestion(), this.question && this.question.name);
     this.checker.setQuestion(this.question.notes.map((n) => n.value));
+    this.streak.newQuestion();
     this.question.play();
     this.showMsg('');
     this.els.playBtnLabel.textContent = 'Repeat';
@@ -127,8 +143,12 @@ export default class App {
       return;
     }
     const result = this.checker.noteOn(value);
-    if (result === 'wrong') this.showMsg('✗ Not quite, try again');
+    if (result === 'wrong') {
+      this.showMsg('✗ Not quite, try again');
+      this.score(false);   // the first try counts
+    }
     if (result === 'right') {
+      this.score(true);
       this.showAnswer('✓ ', false);
       this.nextTimer = setTimeout(() => this.playQuestion(), NEXT_AFTER_RIGHT);
     }
@@ -156,6 +176,24 @@ export default class App {
     if (replay) this.repeat();
     this.showMsg(prefix + this.question.name);
     this.reset();
+    // Not answered on the keyboard yet: say whether you got it.
+    if (!this.streak.scored) this.els.verdictDiv.hidden = false;
+  }
+
+  // "Did you get it right?": yes keeps the streak going and plays the next question; no ends the streak.
+  verdict(right) {
+    this.els.verdictDiv.hidden = true;
+    this.score(right);
+    if (right) this.nextTimer = setTimeout(() => this.playQuestion(), NEXT_AFTER_YES);
+  }
+
+  // The question's first verdict counts, for the streak.
+  score(right) {
+    if (this.streak.score(right)) this.showStreak();
+  }
+
+  showStreak() {
+    this.els.streakDiv.textContent = `Streak ${this.streak.count} · Best ${this.streak.best}`;
   }
 
   setNoteCount(n) {
@@ -181,6 +219,7 @@ export default class App {
   // After any change of options (and an answer): a new question next, and the options saved.
   reset() {
     this.cancelNext();
+    this.els.verdictDiv.hidden = true;
     this.els.playBtnLabel.textContent = 'New Question';
     this.hintSpeed = 0;
     this.answered = true;

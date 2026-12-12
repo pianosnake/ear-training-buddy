@@ -288,3 +288,39 @@ h1 {
   -webkit-appearance: none;
   appearance: none;
 }
+/* "Got it?" after Answer, and the streak */
+.verdict {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+  font-size: 18px;
+}
+.verdict[hidden] {
+  display: none;
+}
+.pill {
+  padding: 6px 16px;
+  border: none;
+  border-radius: 16px;
+  background: #fff;
+  color: #2b5884;
+  font-size: 18px;
+  font-family: inherit;
+  cursor: pointer;
+  transition: transform 60ms, filter 60ms;
+}
+.pill:active {
+  transform: translateY(1px);
+  filter: brightness(0.85);
+}
+.pill .key {
+  color: #7fa6c9;
+  font-size: 12px;
+}
+.streak {
+  margin-top: 14px;
+  color: #c9def0;
+  font-size: 14px;
+}

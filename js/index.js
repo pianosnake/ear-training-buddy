@@ -1,10 +1,12 @@
 import App from './App.js';
+import { preload } from './Playable.js';
 
 // Every element with an id, by its id: els.playBtn, els.refNoteSelect, ...
 const els = {};
 document.querySelectorAll('[id]').forEach((el) => { els[el.id] = el; });
 
 new App(els);
+preload();   // the piano sprite, so the first question doesn't wait for it
 
 // Offline as an installed app (sw.js keeps the page's files and samples on the device). Only on the published site, or
 // with ?sw for a test: during development (localhost) the files always come fresh.

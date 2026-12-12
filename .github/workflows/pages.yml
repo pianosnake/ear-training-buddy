@@ -1,5 +1,5 @@
 # Publishes the site to GitHub Pages on every push to master (built by tools/build-site.js: the page's ES modules
-# bundled into one minified js/bundle.js, plus index.html, css/styles.css, sounds/,
+# bundled into one minified js/bundle.js, plus index.html, css/styles.css, sounds/piano.mp3,
 # images/, manifest.json and sw.js), except pushes that only change
 # Markdown or tests. Needs Settings › Pages › Source: GitHub Actions.
 name: Pages

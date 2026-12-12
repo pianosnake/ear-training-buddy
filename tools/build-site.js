@@ -1,6 +1,7 @@
 // Builds the site GitHub Pages publishes (.github/workflows/pages.yml) in <out> (default _site/): the page's ES
 // modules (js/index.js and what it imports) bundled by esbuild into one minified js/bundle.js, and the files the page
-// needs (index.html, css/styles.css, sounds/, images/, manifest.json, sw.js) copied. Nothing else is published (not js/*.js, tests/ or tools/).
+// needs (index.html, css/styles.css, sounds/piano.mp3, images/, manifest.json, sw.js) copied. The recordings in
+// sounds/ that the sprite is made from aren't published. Nothing else is published (not js/*.js, tests/ or tools/).
 //   npm run build            (node tools/build-site.js [out])
 //   npm run preview          the build, served at http://localhost:8001
 // Versions (?v=): js/bundle.js and css/styles.css get their content's hash, so a changed file is fetched again and nobody
@@ -18,10 +19,11 @@ const out = path.resolve(root, process.argv[2] || '_site');
 const ENTRY = 'js/index.js';
 const BUNDLE = 'js/bundle.js';
 const CSS = 'css/styles.css';
-const COPY = [CSS, 'sounds', 'images', 'manifest.json', 'sw.js'];   // index.html is written below
+const COPY = [CSS, 'sounds/piano.mp3', 'images', 'manifest.json', 'sw.js'];   // index.html is written below
 
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(path.join(out, 'js'), { recursive: true });
+fs.mkdirSync(path.join(out, 'sounds'), { recursive: true });
 for (const f of COPY) {
   fs.cpSync(path.join(root, f), path.join(out, f), { recursive: true, filter: (src) => path.basename(src) !== '.DS_Store' });
 }

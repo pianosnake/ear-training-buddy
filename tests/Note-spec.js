@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'fs';
 import path from 'path';
 import { Note, randomNote, randomDiatonicNote, sampleFile } from '../js/Note.js';
+import { SPRITE, SPRITE_ROOTS, spriteSlot } from '../js/Playable.js';
 import { Chord, randomChord, randomPivotChord, randomDiatonicChord } from '../js/Chord.js';
 import { randomDiatonicInterval } from '../js/DiatonicInterval.js';
 import { chordTypes } from '../js/definitions.js';
@@ -12,36 +13,51 @@ const ROOT = path.join(import.meta.dirname, '..');
 const REPS = 50;
 const values = (p) => p.notes.map((n) => n.value);
 
-test('note: value, name and sample file', () => {
+test('note: value and name', () => {
   const c = new Note(60);
   assert.equal(c.value, 60);
   assert.equal(c.name, 'C');
-  assert.equal(c.file, './sounds/C4-97-127.mp3');
   assert.deepEqual(c.notes, [c]);
 
   const cs = new Note('61');   // from the <select>'s value
   assert.equal(cs.value, 61);
   assert.equal(cs.name, 'C♯');
-  assert.equal(cs.file, './sounds/Db4-97-127.mp3');
 
   assert.equal(new Note(64, 'Mi').name, 'E / Mi');
+  assert.equal(sampleFile(61), './sounds/Db4-97-127.mp3');
 });
 
 // The lowest a question can ask for: a voiced diatonic chord an octave down, root and 7th another octave down. The
 // highest: the top of the reference notes plus the highest diatonic chord tone.
 const LOWEST = 60 - 12 - 12, HIGHEST = 71 + 21;
 
-test('note: every note a question can ask for has its sample file', () => {
+test('sprite: covers every note a question can ask for, each re-pitched at most a semitone', () => {
+  assert.ok(SPRITE.lowest <= LOWEST && SPRITE.highest >= HIGHEST);
   for (let v = LOWEST; v <= HIGHEST; v++) {
-    assert.ok(fs.existsSync(path.join(ROOT, sampleFile(v))), sampleFile(v));
+    const { offset, semitones } = spriteSlot(v);
+    assert.ok(Math.abs(semitones) <= 1, `${v}: ${semitones}`);
+    const k = Math.round((offset - SPRITE.lead + 0.02) / SPRITE.slot);
+    assert.equal(SPRITE_ROOTS[k] + semitones, v);
   }
 });
 
-test('sw.js keeps the same samples at install', () => {
+test('sprite: a note re-pitched up still ends before the next recording', () => {
+  const used = 0.02 + SPRITE.length * Math.pow(2, 1 / 12) + 0.03;   // from the start, + an mp3 decoder's delay
+  assert.ok(used < SPRITE.slot, String(used));
+});
+
+test('sprite: the file is there, as long as its slots, and made from recordings that exist', () => {
+  const file = path.join(ROOT, SPRITE.file);
+  assert.ok(fs.existsSync(file));
+  // 80 kbps: about 10 KB a second.
+  const seconds = fs.statSync(file).size / 10000;
+  assert.ok(Math.abs(seconds - SPRITE_ROOTS.length * SPRITE.slot) < 2, `${seconds} s`);
+  SPRITE_ROOTS.forEach((v) => assert.ok(fs.existsSync(path.join(ROOT, sampleFile(v))), sampleFile(v)));
+});
+
+test('sw.js keeps the sprite at install', () => {
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-  const m = /for \(let v = (\d+); v <= (\d+); v\+\+\)/.exec(sw);
-  assert.ok(m, 'the samples loop in sw.js');
-  assert.deepEqual([Number(m[1]), Number(m[2])], [LOWEST, HIGHEST]);
+  assert.ok(sw.includes(`'${SPRITE.file.replace('./', '')}'`));
 });
 
 test('random notes stay in range', () => {

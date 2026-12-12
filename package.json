@@ -13,7 +13,8 @@
     "start": "http-server -c-1 -p 8000",
     "test": "node --test tests/Note-spec.js",
     "build": "node tools/build-site.js",
-    "preview": "node tools/build-site.js && http-server _site -c-1 -p 8001"
+    "preview": "node tools/build-site.js && http-server _site -c-1 -p 8001",
+    "sprite": "node tools/build-sprite.js"
   },
   "devDependencies": {
     "esbuild": "^0.28.2",

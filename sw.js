@@ -1,31 +1,23 @@
-// Ear Training Buddy's service worker: keeps the page's files and piano samples on the device, so the installed app
+// Ear Training Buddy's service worker: keeps the page's files and the piano sprite on the device, so the installed app
 // (manifest.json) opens and plays with no internet. Registered by js/index.js on pianosnake.com / github.io only (and
 // with ?sw for a test); during development (localhost) the files always come fresh. Adapted from the arranger's sw.js.
 //
 // Every same-origin GET is answered from the cache when it's there:
 //   - A file with a version (?v=…, how the built index.html names js/bundle.js and css/styles.css) never changes:
 //     cache only. When a new version of a file is kept, its older ones are deleted.
-//   - The piano samples (sounds/) never change: cache only.
-//   - Everything else (the page itself, the manifest and icons) is checked in the background each time, and the new
+//   - Everything else (the page itself, the piano sprite, the manifest and icons) is checked in the background each time, and the new
 //     copy is used the next time. A new index.html is only kept once the files it names are kept too, so an update
 //     can't leave a page offline that asks for files it doesn't have.
 //   - Not in the cache: the network, and the answer is kept. No network: any version of that file.
 // Bump CACHE only when this file's own way of working changes (the files themselves update by themselves).
 'use strict';
 
-const CACHE = 'ear-training-1';   // the cache's name: keep it (a new name empties the phone's copy)
+const CACHE = 'ear-training-2';   // the cache's name: keep it (a new name empties the phone's copy)
 const SCOPE = self.registration.scope;
-// Kept at install, besides what index.html names.
-const EXTRA = ['manifest.json', 'images/icon-192.png', 'images/icon-512.png'];
-
-// The samples a question can ask for, MIDI 36 (C2) to 92 (G♯6): the lowest a voiced diatonic chord an octave down, the
-// highest a diatonic 7th chord on B4. The same names as sampleFile() in js/Note.js; tests/Note-spec.js checks the range.
-const SAMPLE_NAMES = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
-const SAMPLES = [];
-for (let v = 36; v <= 92; v++) SAMPLES.push(`sounds/${SAMPLE_NAMES[v % 12]}${Math.floor(v / 12) - 1}-97-127.mp3`);
+// Kept at install, besides what index.html names. sounds/piano.mp3 is SPRITE.file in js/Playable.js.
+const EXTRA = ['sounds/piano.mp3', 'manifest.json', 'images/icon-192.png', 'images/icon-512.png'];
 
 const versioned = (url) => /[?&]v=/.test(new URL(url).search);
-const sample = (url) => new URL(url).pathname.startsWith(new URL('sounds/', SCOPE).pathname);
 const sameOrigin = (url) => new URL(url).origin === self.location.origin;
 const keepable = (res) => res && res.ok && res.type === 'basic';
 
@@ -88,7 +80,7 @@ self.addEventListener('install', (ev) => {
   ev.waitUntil((async () => {
     const cache = await caches.open(CACHE);
     await refresh(cache, SCOPE);
-    await keepAll(cache, EXTRA.concat(SAMPLES));
+    await keepAll(cache, EXTRA);
     await self.skipWaiting();
   })());
 });
@@ -98,9 +90,8 @@ self.addEventListener('activate', (ev) => {
     const names = await caches.keys();
     await Promise.all(names.filter((n) => n.startsWith('ear-training-') && n !== CACHE).map((n) => caches.delete(n)));
     await self.clients.claim();
-    // Samples that failed at install (a dropped connection): try again now.
-    const cache = await caches.open(CACHE);
-    await keepAll(cache, SAMPLES);
+    // Files that failed at install (a dropped connection): try again now.
+    await keepAll(await caches.open(CACHE), EXTRA);
   })());
 });
 
@@ -115,7 +106,7 @@ self.addEventListener('fetch', (ev) => {
     const cache = await caches.open(CACHE);
     const hit = await cache.match(url);
     if (hit) {
-      if (!versioned(url) && !sample(url)) ev.waitUntil(refresh(cache, url, hit).catch(() => {}));
+      if (!versioned(url)) ev.waitUntil(refresh(cache, url, hit).catch(() => {}));
       return hit;
     }
     // Not kept: the network. If that fails, or the file is gone from the site (an old page, still open once after an

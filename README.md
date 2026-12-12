@@ -25,7 +25,7 @@ The following keyboard shortcuts are provided to speed up the exercise:
 - __SPACE__ Show the answer
 
 It works offline: on a phone, **Add to Home Screen** installs it as an app, and the piano samples are kept on the
-device after the first visit.
+device after the first visit (one 520 KB file).
 
 The sounds are real piano samples from the [University of Iowa Musical Instrument Samples](http://theremin.music.uiowa.edu/MIS.html) available in the Public Domain.
 
@@ -40,10 +40,15 @@ npm start           # http://localhost:8000, the modules as they are, no caching
 npm test            # the unit tests in tests/, in Node
 npm run build       # the site as GitHub Pages publishes it, in _site/: the modules bundled into one minified js/bundle.js
 npm run preview     # the build, served at http://localhost:8001
+npm run sprite      # sounds/piano.mp3 from the recordings in sounds/ (needs ffmpeg); after changing SPRITE in js/Playable.js
 ```
 
 Every push to `master` runs the tests and publishes the build (`.github/workflows/pages.yml`). The version at the
 bottom of the page is `package.json`'s major.minor with the number of commits as the patch.
+
+The piano is one sprite, `sounds/piano.mp3`: a recording every third key, each re-pitched up to a semitone for the keys
+beside it (as a SoundFont maps a key range onto a sample). The recordings in `sounds/` are its source and aren't
+published.
 
 `sw.js` (the service worker) runs only on the published site, or locally with `?sw` in the address: during
 development the files always come fresh. `images/icon-*.png` are made from `images/icon.svg`

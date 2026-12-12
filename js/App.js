@@ -2,7 +2,7 @@
 import { Note, randomNote, randomDiatonicNote } from './Note.js';
 import { randomChord, randomPivotChord, randomDiatonicChord, referenceCadence } from './Chord.js';
 import { randomDiatonicInterval } from './DiatonicInterval.js';
-import { drawDifferent } from './definitions.js';
+import { drawDifferent, chromaticDegree } from './definitions.js';
 import KeyboardShortcut from './KeyboardShortcut.js';
 import AnswerChecker from './AnswerChecker.js';
 import Menu from './Menu.js';
@@ -41,6 +41,12 @@ export default class App {
     els.refNoteSelect.addEventListener('change', () => this.changeReference());
     els.refNoteSelect.addEventListener('click', (e) => e.stopPropagation());
     els.answerBtn.addEventListener('click', () => this.showAnswer());
+    // The answer's card plays it again (not the wrong-note card), and the next question waits for you.
+    els.answerDiv.addEventListener('click', (e) => {
+      if (!e.target.closest('.msg.answer, .msg.right')) return;
+      this.cancelNext();
+      this.repeat();
+    });
     // Buttons, not keys: let go of their focus, so SPACE (Answer) works next and doesn't press them again.
     els.yesBtn.addEventListener('click', (e) => { e.currentTarget.blur(); this.verdict(true); });
     els.noBtn.addEventListener('click', (e) => { e.currentTarget.blur(); this.verdict(false); });
@@ -61,13 +67,20 @@ export default class App {
   }
 
   // A message under the buttons. kind: 'answer' (the answer, on a card), 'right' or 'wrong' (a MIDI answer: a green or
-  // red card), or nothing (a plain note, such as "Play something first").
-  showMsg(msg, kind = '') {
+  // red card), or nothing (a plain note, such as "Play something first"). degree: a single note's scale degree from
+  // the reference, shown smaller after it.
+  showMsg(msg, kind = '', degree = null) {
     const div = this.els.answerDiv;
     if (!msg) { div.replaceChildren(); return; }
     const span = document.createElement('span');
     span.className = kind ? `msg ${kind}` : 'msg';
     span.textContent = msg;
+    if (degree) {
+      const deg = document.createElement('span');
+      deg.className = 'msg-degree';
+      deg.textContent = `(${degree})`;
+      span.append(deg);
+    }
     div.replaceChildren(span);
   }
 
@@ -128,10 +141,11 @@ export default class App {
     // Never the same answer twice in a row.
     this.question = drawDifferent(() => this.newQuestion(), this.question && this.question.name);
     this.checker.setQuestion(this.question.notes.map((n) => n.value));
+    this.questionRef = this.referenceNote.value;   // the reference it was asked with: its scale degree
     this.streak.newQuestion();
     this.question.play();
     this.showMsg('');
-    this.els.playBtnLabel.textContent = 'Repeat';
+    this.els.playBtnLabel.textContent = 'Repeat Question';
   }
 
   repeat(noteDistance) {
@@ -181,7 +195,9 @@ export default class App {
     }
     this.checker.setQuestion(null);
     if (replay) this.repeat();
-    this.showMsg(prefix + this.question.name, prefix ? 'right' : 'answer');
+    const notes = this.question.notes;
+    const degree = notes.length === 1 ? chromaticDegree(notes[0].value - this.questionRef) : null;
+    this.showMsg(prefix + this.question.name, prefix ? 'right' : 'answer', degree);
     this.reset();
     // Not answered on the keyboard yet: say whether you got it.
     if (!this.streak.scored) this.els.verdictDiv.hidden = false;

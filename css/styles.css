@@ -243,6 +243,10 @@ h1 {
   box-shadow: 0 3px 10px rgba(0, 0, 0, 0.25);
   animation: msg-pop 180ms ease-out;
 }
+.msg.answer, .msg.right {
+  cursor: pointer;   /* plays it again */
+  transition: transform 60ms, filter 60ms;
+}
 .msg.answer {
   background: #fff;
   color: #2b5884;
@@ -259,6 +263,12 @@ h1 {
   background: #fdeaea;
   color: #c62828;
   font-size: 18px;
+}
+.msg-degree {
+  margin-left: 10px;
+  font-size: 24px;
+  font-weight: normal;
+  opacity: 0.75;
 }
 @keyframes msg-pop {
   from { transform: scale(0.8); opacity: 0; }

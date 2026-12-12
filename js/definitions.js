@@ -67,6 +67,12 @@ export function pickRandom(array){
   return array[Math.floor(Math.random() * array.length)];
 }
 
+// A note's scale degree from the reference note, in any octave: 0 => '1', 3 => '♭3', -5 => '5', 18 => '♯4'.
+const DEGREES = ['1', '♭2', '2', '♭3', '3', '4', '♯4', '5', '♭6', '6', '♭7', '7'];
+export function chromaticDegree(semitones) {
+  return DEGREES[((semitones % 12) + 12) % 12];
+}
+
 // A new question from make(), with a different answer (name) from the last one. Gives up after 50 draws, for a choice
 // with a single answer.
 export function drawDifferent(make, lastName) {

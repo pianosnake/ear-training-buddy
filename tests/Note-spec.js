@@ -9,7 +9,7 @@ import { SPRITE, SPRITE_ROOTS, spriteSlot, setMidiOutput } from '../js/Playable.
 import AnswerChecker from '../js/AnswerChecker.js';
 import { Chord, randomChord, randomPivotChord, randomDiatonicChord, referenceCadence } from '../js/Chord.js';
 import { randomDiatonicInterval } from '../js/DiatonicInterval.js';
-import { chordTypes, drawDifferent } from '../js/definitions.js';
+import { chordTypes, drawDifferent, chromaticDegree } from '../js/definitions.js';
 import Streak from '../js/Streak.js';
 
 const ROOT = path.join(import.meta.dirname, '..');
@@ -312,4 +312,9 @@ test('streak: counts right answers in a row, each question once; the best is kep
   assert.deepEqual([s.count, s.best], [0, 5]);
 
   assert.equal(new Streak({ get: () => null, set: () => {} }).best, 0, 'nothing kept yet');
+});
+
+test('chromatic degree from the reference note, in any octave', () => {
+  assert.deepEqual([0, 1, 3, 6, 7, 11, 12, -5, -9, 18].map(chromaticDegree), ['1', '♭2', '♭3', '♯4', '5', '7', '1', '5', '♭3', '♯4']);
+  assert.equal(chromaticDegree(60 - 69), '♭3', 'C against an A reference');
 });

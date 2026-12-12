@@ -13,19 +13,12 @@ export function sampleFile(value) {
 }
 
 export class Note extends Playable {
-  constructor(value, type) {
+  constructor(value) {
     super();
     this.value = parseInt(value, 10);
     this.sample = spriteSlot(this.value);   // where in the sprite, and how far to re-pitch it
     this.name = names[this.value % 12];
-    if (type) this.name += ' / ' + type;
-    this.type = type;
     this.notes = [this];
-  }
-
-  // What the question asks, for the stats: the degree (Mi) in diatonic mode, else the note's name.
-  get key() {
-    return this.type || this.name;
   }
 }
 
@@ -36,5 +29,5 @@ export function randomNote(bottomNote, span) {
 export function randomDiatonicNote(referenceValue) {
   const octaveOffset = Math.round(Math.random()) * 12;   // an octave lower half the time
   const degree = pickRandom(chordTypes.diatonic[1]);
-  return new Note(referenceValue + degree.def[0] - octaveOffset, degree.type);
+  return new Note(referenceValue + degree.def[0] - octaveOffset);
 }

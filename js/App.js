@@ -7,7 +7,7 @@ import KeyboardShortcut from './KeyboardShortcut.js';
 import AnswerChecker from './AnswerChecker.js';
 import Menu from './Menu.js';
 import Streak from './Streak.js';
-import AnswerLog, { ANSWERS, BEST, localStore } from './AnswerLog.js';
+import Totals, { TOTALS, OLD_LOG, BEST, localStore, isDiatonic, answerTime } from './Totals.js';
 
 const BOTTOM_NOTE = 57;   // C4 = 60
 const SPAN = 12;          // one octave: every note (and chord root) as likely as any other
@@ -30,14 +30,14 @@ export default class App {
     this.checker = new AnswerChecker();
     this.streak = new Streak(localStore(BEST));
     this.showStreak();
-    this.log = new AnswerLog(localStore(ANSWERS));
-    // Earlier versions' stats, replaced by the answer log.
+    this.totals = new Totals(localStore(TOTALS), localStore(OLD_LOG));
+    // Earlier versions' stats, replaced by the totals.
     try { ['ear-training-stats', 'ear-training-notes'].forEach((k) => localStorage.removeItem(k)); } catch (e) { /* none */ }
-    // What came before the question (AnswerLog): the last answer in this run, and whether the reference was played
-    // since. A new number of notes, diatonic or pivot, or reference note starts a new run.
+    // What came before the question (Totals): the last single note in this run, { degree, run (chromatic notes in a
+    // row before it) }, and whether the reference was played since. A new number of notes, diatonic or pivot, or
+    // reference note starts a new run.
     this.last = null;
     this.refSinceLast = false;
-    this.session = Date.now();
     this.refHeard = false;   // the reference heard yet this session (in this key): the first time is to get your bearings
     this.pausedAt = null;    // when the menu opened, while it's open (pauseTimer)
     els.seeStatsBtn.addEventListener('click', () => { window.location.href = 'stats.html'; });
@@ -86,6 +86,7 @@ export default class App {
     if (!msg) { div.replaceChildren(); return; }
     const span = document.createElement('span');
     span.className = kind ? `msg ${kind}` : 'msg';
+    if (kind && msg.length > 14) span.classList.add('long');   // smaller, to stay on one line: Major seventh (C♯ - C)
     span.textContent = msg;
     if (degree) {
       const deg = document.createElement('span');
@@ -154,14 +155,13 @@ export default class App {
   playQuestion() {
     this.cancelNext();
     if (!this.answered) {
-      if (!this.committedAt) this.repeats++;
       this.repeat();
       return;
     }
     // Moving on without saying whether you got it counts as a no: the streak is for answers you commit to.
     if (!this.els.verdictDiv.hidden) {
       this.els.verdictDiv.hidden = true;
-      this.score(false, 'skip');
+      this.score(false);
     }
     this.answered = false;
     this.referenceNote.stop();
@@ -175,16 +175,10 @@ export default class App {
     this.helped = false;
     this.heard = null;
     // How long to answer: from the question to the first key on the MIDI keyboard, or to Answer (the Yes / No after
-    // it comes once the answer has been heard: not counted). And how often it was played again before that.
+    // it comes once the answer has been heard: not counted). And the hints and references played before that.
     this.playedAt = Date.now();
-    this.askedAt = this.playedAt;   // stays put (playedAt moves on by the menu's time): the menu spans count from here
-    this.menuSpans = [];
-    if (this.pausedAt != null) {    // asked with the menu open: the clock starts when it closes
-      this.pausedAt = this.playedAt;
-      this.menuSpans.push([0, null]);
-    }
+    if (this.pausedAt != null) this.pausedAt = this.playedAt;   // asked with the menu open: the clock starts when it closes
     this.committedAt = null;
-    this.repeats = 0;
     this.hints = 0;
     this.refs = 0;
     this.question.play();
@@ -212,10 +206,10 @@ export default class App {
     if (result === 'wrong') {
       this.showMsg('✗ Not quite, try again', 'wrong');
       if (!this.streak.scored) this.heard = chromaticDegree(value - this.questionRef);   // what it sounded like
-      this.score(false, 'midi');   // the first try counts
+      this.score(false);   // the first try counts
     }
     if (result === 'right') {
-      this.score(true, 'midi');
+      this.score(true);
       this.showAnswer('✓ ');
       this.nextTimer = setTimeout(() => this.playQuestion(), NEXT_AFTER_RIGHT);
     }
@@ -255,12 +249,6 @@ export default class App {
   commit() {
     if (this.committedAt) return;
     this.committedAt = this.pausedAt ?? Date.now();
-    this.closeMenuSpan();   // answered with the menu open: its span ends here
-  }
-
-  closeMenuSpan() {
-    const last = this.menuSpans && this.menuSpans[this.menuSpans.length - 1];
-    if (last && last[1] == null) last[1] = Date.now() - this.askedAt;
   }
 
   // The menu open: the time to answer stands still (opening it is not thinking about the question). On closing, the
@@ -270,43 +258,35 @@ export default class App {
     if (paused) {
       if (this.pausedAt != null) return;
       this.pausedAt = Date.now();
-      if (asking) this.menuSpans.push([this.pausedAt - this.askedAt, null]);
       return;
     }
     if (this.pausedAt == null) return;
-    if (asking) {
-      this.playedAt += Date.now() - this.pausedAt;
-      this.closeMenuSpan();
-    }
+    if (asking) this.playedAt += Date.now() - this.pausedAt;
     this.pausedAt = null;
   }
 
   // "Did you get it right?": yes keeps the streak going, no ends it; either way the next question follows.
   verdict(right) {
     this.els.verdictDiv.hidden = true;
-    this.score(right, 'self');
+    this.score(right);
     this.nextTimer = setTimeout(() => this.playQuestion(), NEXT_AFTER_VERDICT);
   }
 
-  // The question's first verdict counts, for the streak and the answer log.
-  score(right, via) {
+  // The question's first verdict counts, for the streak and the totals. A single note counts by its scale degree,
+  // with the one just before it in the run (none after the reference between them) and the chromatic notes in a row
+  // before it.
+  score(right) {
     if (!this.streak.score(right)) return;
-    const q = this.question, ref = this.questionRef;
-    const values = q.notes.map((n) => n.value).sort((a, b) => a - b);
-    const single = values.length === 1;
-    const key = single && !q.type ? chromaticDegree(values[0] - ref) : q.key;
-    const last = this.before.last;
-    this.log.add({
-      session: this.session, t: Date.now(),
-      notes: values.length, diatonic: this.diatonic, pivot: this.pivot, voiced: this.voiced,
-      cadence: this.els.cadenceChk.checked,
-      ref, values, name: q.name, key, degree: single ? chromaticDegree(values[0] - ref) : null,
-      start: !last,
-      reset: this.before.reset, helped: !!this.helped, right, via, heard: this.heard,
-      ms: this.committedAt ? this.committedAt - this.playedAt : null, repeats: this.repeats, hints: this.hints, refs: this.refs,
-      menu: this.menuSpans.length ? this.menuSpans : null,
+    const notes = this.question.notes;
+    const degree = notes.length === 1 ? chromaticDegree(notes[0].value - this.questionRef) : null;
+    const before = this.before.reset ? null : this.before.last;
+    const run = before ? (isDiatonic(before.degree) ? 0 : before.run + 1) : 0;
+    this.totals.add({
+      notes: notes.length, diatonic: this.diatonic, right, helped: !!this.helped,
+      ms: answerTime(this.playedAt, this.committedAt), hints: this.hints, refs: this.refs,
+      degree, prev: degree && before ? before.degree : null, run, heard: degree ? this.heard : null,
     });
-    this.last = { key, values };
+    this.last = degree ? { degree, run } : null;
     this.showStreak();
   }
 
@@ -321,7 +301,7 @@ export default class App {
     }
     clearTimeout(this.clearArmed);
     this.clearArmed = null;
-    this.log.clear();
+    this.totals.clear();
     this.streak.clear();
     this.showStreak();
     btn.textContent = 'Cleared';

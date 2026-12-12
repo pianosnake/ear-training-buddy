@@ -15,11 +15,6 @@ export class Chord extends Playable {
     this.type = type;
   }
 
-  // What the question asks, for the stats: the interval or chord type, not the root.
-  get key() {
-    return this.type;
-  }
-
   get name() {
     if (this.notes.length === 2) {
       return `${this.type} (${this.notes[0].name} - ${this.notes[1].name})`;

@@ -306,6 +306,10 @@ h1 {
   color: #c62828;
   font-size: 18px;
 }
+.msg.long {
+  font-size: 24px;
+  white-space: nowrap;
+}
 .msg-degree {
   margin-left: 10px;
   font-size: 24px;

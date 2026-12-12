@@ -9,11 +9,6 @@ export class DiatonicInterval extends Playable {
     this.type = type;
     this.notes = notes;
   }
-  // What the question asks, for the stats: the interval.
-  get key() {
-    return this.type;
-  }
-
   get name() {
     return `${this.type} (${this.notes[0].name} - ${this.notes[1].name})`;
   }
@@ -37,12 +32,5 @@ export function randomDiatonicInterval(referenceNote) {
 
   const type = pickRandom([...byType.keys()]);
   const [low, high] = pickRandom(byType.get(type));
-  const name = (v) => new Note(v, degreeName(v - ref));
-  return new DiatonicInterval(type, [name(low), name(high)]);
-}
-
-// Do .. Ti for a distance from the reference note (in any octave): the same names randomDiatonicNote gives.
-function degreeName(distance) {
-  const d = chordTypes.diatonic[1].find((x) => x.def[0] === ((distance % 12) + 12) % 12);
-  return d ? d.type : undefined;
+  return new DiatonicInterval(type, [new Note(low), new Note(high)]);
 }

@@ -1,10 +1,9 @@
-// stats.html: the scale degrees to practise and how chromatic notes before them change things (NoteReport), and the
-// recorded answers (AnswerLog), to copy elsewhere (tools/analyze-notes.js) or reset.
-import AnswerLog, { ANSWERS, BEST, localStore } from './AnswerLog.js';
-import { practice, afterChromatic, FEW } from './NoteReport.js';
+// stats.html: the running totals (Totals): per number of notes, per scale degree, and how chromatic notes before a
+// note change things. Copy data gives them as JSON; Reset clears them.
+import Totals, { TOTALS, OLD_LOG, BEST, localStore, FEW } from './Totals.js';
 
 const $ = (id) => document.getElementById(id);
-const log = new AnswerLog(localStore(ANSWERS));
+const totals = new Totals(localStore(TOTALS), localStore(OLD_LOG));
 const bestStore = localStore(BEST);
 
 const el = (tag, cls, text) => {
@@ -27,14 +26,14 @@ function details({ total, ms, heardAs, after }) {
       ? `Missed every time it came after ${after.degree} (${after.work} of ${after.total}).`
       : `Missed ${after.work} of ${after.total} times when it came after ${after.degree}.`);
   }
-  if (ms != null) lines.push(`Usually ${(ms / 1000).toFixed(1)} seconds to answer.`);
+  if (ms != null) lines.push(`${(ms / 1000).toFixed(1)} seconds to answer, on average.`);
   if (total < FEW) lines.push(`Only ${total === 1 ? 'one answer' : `${total} answers`} so far: too few to tell.`);
   return lines;
 }
 
 // One row per degree: the degree, a bar of how much needs work, and what goes wrong: heard as, after which note.
 function showPractice() {
-  const degrees = practice(log.entries);
+  const degrees = totals.practice();
   $('practiceSection').hidden = !degrees.length;
   $('practiceList').replaceChildren(...degrees.map(({ degree, total, work, ms, heardAs, after }) => {
     const row = el('div', 'degree-row' + (total < FEW ? ' few' : ''));
@@ -51,7 +50,7 @@ function showPractice() {
 }
 
 function showChromatic() {
-  const table = afterChromatic(log.entries);
+  const table = totals.afterChromatic();
   const rows = [['Diatonic notes', table.diatonic], ['Chromatic notes', table.chromatic]]
     .filter(([, cells]) => cells.some((c) => c.total))
     .map(([name, cells]) => {
@@ -64,11 +63,11 @@ function showChromatic() {
 }
 
 function show() {
-  const n = log.entries.length;
-  const first = n ? new Date(log.entries[0].t).toLocaleDateString() : null;
+  const n = totals.answers;
+  const first = new Date(totals.data.since).toLocaleDateString();
   $('summary').textContent = n ? `${n} answer${n > 1 ? 's' : ''} recorded since ${first}. Best streak ${Number(bestStore.get()) || 0}.`
     : 'Nothing recorded yet: answers show up here once you commit to them (Got it? Yes / No, or a MIDI keyboard).';
-  const rows = log.byMode().map(({ notes, diatonic, answers, right, ms, hints, refs }) => {
+  const rows = totals.byMode().map(({ notes, diatonic, answers, right, ms, hints, refs }) => {
     const tr = el('tr');
     tr.append(el('td', null, `${notes}${diatonic ? ' diatonic' : ''}`), el('td', null, String(answers)), el('td', null, pct(right, answers)),
       el('td', null, ms == null ? '-' : `${(ms / 1000).toFixed(1)} s`), el('td', null, hints.toFixed(1)), el('td', null, refs.toFixed(1)));
@@ -85,7 +84,7 @@ function show() {
 // local network) the older copy command still works. If neither does, the text is shown to select and copy by hand.
 function copy() {
   const text = JSON.stringify({ app: 'ear-training-buddy', copied: new Date().toISOString(),
-    best: Number(bestStore.get()) || 0, answers: log.entries });
+    best: Number(bestStore.get()) || 0, totals: totals.data });
   const btn = $('copyBtn'), area = $('dataText');
   const done = (ok) => {
     btn.textContent = ok ? 'Copied' : 'Copy data';
@@ -116,7 +115,7 @@ function reset() {
   clearTimeout(armed);
   armed = null;
   btn.textContent = 'Reset';
-  log.clear();
+  totals.clear();
   bestStore.set('0');
   $('dataText').hidden = true;
   show();

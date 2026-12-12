@@ -106,6 +106,10 @@
       </svg>
     </label>
   </div>
+  <script>
+    // The saved number of notes, before the page is first drawn (App restores the rest): no flash of 1 note.
+    try { document.getElementById('note' + JSON.parse(localStorage.getItem('ear-training-options')).notes + 'Radio').checked = true; } catch (e) {}
+  </script>
 
 
 

@@ -318,3 +318,10 @@ test('chromatic degree from the reference note, in any octave', () => {
   assert.deepEqual([0, 1, 3, 6, 7, 11, 12, -5, -9, 18].map(chromaticDegree), ['1', '♭2', '♭3', '♯4', '5', '7', '1', '5', '♭3', '♯4']);
   assert.equal(chromaticDegree(60 - 69), '♭3', 'C against an A reference');
 });
+
+test('chord names: dim and half-dim, with ° and ø in the Roman numeral', () => {
+  assert.equal(new Chord(71, 'dim', [0, 3, 6]).name, 'B dim');
+  assert.equal(new Chord(71, 'dim (vii°)', [0, 3, 6]).name, 'B dim (vii°)');
+  assert.equal(new Chord(71, 'half-dim 7 (viiø7)', [0, 3, 6, 10]).name, 'B half-dim 7 (viiø7)');
+  assert.equal(new Chord(60, 'minor', [0, 3, 7]).name, 'C minor');
+});

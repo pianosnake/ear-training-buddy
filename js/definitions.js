@@ -18,7 +18,7 @@ export const chordTypes = {
     3: [
       {type: 'Major', def: [0, 4, 7]},
       {type: 'minor', def: [0, 3, 7]},
-      {type: 'diminished', def: [0, 3, 6]},
+      {type: 'dim', def: [0, 3, 6]},
       {type: 'Augmented', def: [0, 4, 8]}
     ],
     4: [
@@ -27,7 +27,7 @@ export const chordTypes = {
       {type: 'Major 6', def: [0, 4, 7, 9]},
       {type: 'minor 7', def: [0, 3, 7, 10]},
       {type: 'minor Major 7', def: [0, 3, 7, 11]},
-      {type: 'half-diminished 7', def: [0, 3, 6, 10]}
+      {type: 'half-dim 7', def: [0, 3, 6, 10]}
     ]
   },
 
@@ -49,7 +49,7 @@ export const chordTypes = {
       {type: 'Major (IV)', def: [5, 9, 12]},
       {type: 'Major (V)', def: [7, 11, 14]},
       {type: 'minor (vi)', def: [9, 12, 16]},
-      {type: 'diminished (vii °)', def: [11, 14, 17]}
+      {type: 'dim (vii°)', def: [11, 14, 17]}
     ],
     4: [
       {type: 'Major 7 (I)', def: [0, 4, 7, 11]},
@@ -58,7 +58,7 @@ export const chordTypes = {
       {type: 'Major 7 (IV)', def: [5, 9, 12, 16]},
       {type: 'Dominant (V7)', def: [7, 11, 14, 17]},
       {type: 'minor 7 (vi)', def: [9, 12, 16, 19]},
-      {type: 'half-diminished 7 (vii ø)', def: [11, 14, 17, 21]}
+      {type: 'half-dim 7 (viiø7)', def: [11, 14, 17, 21]}
     ]
   }
 };

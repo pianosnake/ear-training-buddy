@@ -170,7 +170,7 @@ export default class App {
     }
     if (result === 'right') {
       this.score(true);
-      this.showAnswer('✓ ', false);
+      this.showAnswer('✓ ');
       this.nextTimer = setTimeout(() => this.playQuestion(), NEXT_AFTER_RIGHT);
     }
   }
@@ -188,13 +188,13 @@ export default class App {
     if (this.hintSpeed > 3) this.hintSpeed = 0;
   }
 
-  showAnswer(prefix = '', replay = true) {
+  // The answer, shown without playing it again: tap its card for that.
+  showAnswer(prefix = '') {
     if (!this.question) {
       this.showMsg('Play something first');
       return;
     }
     this.checker.setQuestion(null);
-    if (replay) this.repeat();
     const notes = this.question.notes;
     const degree = notes.length === 1 ? chromaticDegree(notes[0].value - this.questionRef) : null;
     this.showMsg(prefix + this.question.name, prefix ? 'right' : 'answer', degree);

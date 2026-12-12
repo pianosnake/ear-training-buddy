@@ -31,15 +31,19 @@
   <label class="menu-check"><input type="checkbox" id="diatonicChk"> Diatonic</label>
   <label class="menu-check"><input type="checkbox" id="pivotChk"> Make reference note part of chord</label>
   <label class="menu-check"><input type="checkbox" id="voicedChk"> Play open voicing chords</label>
-  <label class="menu-check"><input type="checkbox" id="cadenceChk"> Reference plays cadence</label>
+  <label class="menu-check"><input type="checkbox" id="cadenceChk" checked> Reference plays cadence</label>
   <hr>
   <h2>MIDI</h2>
   <p id="midiStatus" class="menu-note" hidden></p>
-  <label for="midiOutSelect">Output</label>
-  <select id="midiOutSelect"><option value="">Built-in piano</option></select>
-  <div id="midiChannelRow" hidden>
-    <label for="midiChannelSelect">Output channel</label>
-    <select id="midiChannelSelect"></select>
+  <div class="midi-out">
+    <div class="midi-out-port">
+      <label for="midiOutSelect">Output</label>
+      <select id="midiOutSelect"><option value="">Built-in piano</option></select>
+    </div>
+    <div id="midiChannelRow" class="midi-out-channel" hidden>
+      <label for="midiChannelSelect">Channel</label>
+      <select id="midiChannelSelect"></select>
+    </div>
   </div>
   <label for="midiInSelect">Input</label>
   <select id="midiInSelect"><option value="">None</option></select>

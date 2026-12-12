@@ -76,6 +76,29 @@ body {
 .menu select {
   width: 100%;
   font-size: 14px;
+  /* The same in every browser: rounded like the pill buttons, with a drawn arrow (Chrome's own is square) */
+  -webkit-appearance: none;
+  appearance: none;
+  padding: 6px 30px 6px 14px;
+  border: 1px solid #c9d6e3;
+  border-radius: 999px;   /* round ends, as the pill buttons */
+  background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0h10L5 6z' fill='%232b5884'/%3E%3C/svg%3E") no-repeat right 13px center;
+  color: #1d3c5a;
+  font-family: inherit;
+  cursor: pointer;
+}
+/* MIDI output and, for a port (not the built-in piano), its channel beside it */
+.midi-out {
+  display: flex;
+  gap: 8px;
+}
+.midi-out-port {
+  flex: 1;
+  min-width: 0;
+}
+.midi-out-channel {
+  flex: none;
+  width: 76px;
 }
 .menu label.menu-check {
   display: flex;
@@ -134,7 +157,7 @@ body {
   }
   .menu select {
     font-size: 16px;   /* under 16px, iOS zooms the page when the dropdown is tapped */
-    padding: 6px;
+    padding: 8px 32px 8px 16px;
   }
   .menu-note, .menu-version {
     font-size: 14px;
@@ -229,9 +252,9 @@ h1 {
 #answerDiv {
   display: flex;
   justify-content: center;
-  align-items: center;
-  min-height: 64px;
-  margin-top: 8px;
+  align-items: flex-start;   /* the card at the top: as far below the buttons as Got it? is below it */
+  min-height: 74px;
+  margin-top: -2px;
 }
 .msg {
   font-size: 16px;

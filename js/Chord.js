@@ -50,7 +50,8 @@ export function randomDiatonicChord(referenceNoteValue, noteCount, voiced) {
   return new Chord(referenceNoteValue - octaveOffset, chord.type, chord.def, voiced);
 }
 
-// Chords one after another, `gap` seconds apart, legato: each held a little into the next; the last one rings out.
+// Chords one after another, `gap` seconds apart, legato: each held a little into the next; the last one held a quarter
+// of a full note (SPRITE.length), short, so the question after it isn't muddied.
 // Played softly (velocity 70): it's there to set the key, and with the overlap up to 8 notes sound at once.
 export class Progression extends Playable {
   constructor(name, chords, gap = 0.45) {
@@ -64,7 +65,7 @@ export class Progression extends Playable {
   timing() {
     const last = this.chords.length - 1;
     return this.chords.flatMap((chord, k) => chord.notes.map((note) => (
-      { note, at: k * this.gap, length: k === last ? SPRITE.length : this.gap * 1.15, velocity: 70 })));
+      { note, at: k * this.gap, length: k === last ? SPRITE.length / 4 : this.gap * 1.15, velocity: 70 })));
   }
 }
 

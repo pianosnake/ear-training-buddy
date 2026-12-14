@@ -261,7 +261,7 @@ test('random diatonic interval: every interval as likely, each from the scale', 
   Object.entries(counts).forEach(([type, n]) => assert.ok(n > 800 && n < 1200, `${type}: ${n} of 12000`));
 });
 
-test('reference cadence: I IV V I in the reference key, legato, the last ringing out', () => {
+test('reference cadence: I IV V I in the reference key, legato, the last one short', () => {
   const cadence = referenceCadence(62);   // D major
   const names = (chord) => chord.notes.map((n) => n.name);
   assert.deepEqual(cadence.chords.map(names), [
@@ -273,7 +273,7 @@ test('reference cadence: I IV V I in the reference key, legato, the last ringing
   const gap = cadence.gap, end = 3 * gap;
   assert.deepEqual([...new Set(plan.map((p) => p.at))], [0, gap, 2 * gap, end]);
   plan.filter((p) => p.at < end).forEach((p) => assert.ok(p.length > gap && p.length < 1.5 * gap, 'held into the next chord'));
-  plan.filter((p) => p.at === end).forEach((p) => assert.equal(p.length, SPRITE.length));
+  plan.filter((p) => p.at === end).forEach((p) => assert.equal(p.length, SPRITE.length / 4, 'a quarter of a full note'));
   cadence.notes.forEach((n) => assert.ok(n.value >= SPRITE.lowest && n.value <= SPRITE.highest));
 });
 
